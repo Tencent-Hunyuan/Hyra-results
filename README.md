@@ -13,6 +13,20 @@ artifact and, where relevant, the self-contained scripts that reproduce it.
 
 ## News
 
+- **2026-12-01**: ⚛️ **HyFF V1.5 released: Flash and Pro models for molecules and inorganic materials.**
+  Adds four primary models in two tiers—sub-millisecond Flash (`mol-flash`,
+  `mat-flash`) and 24.4M-parameter Pro (`mol-pro`, `mat-pro`)—plus two
+  OMat24-pretrained materials checkpoints (`mat-flash-omat`, `mat-pro-omat`),
+  all eleven models sharing one `hyff` package and CUDA-graphed MD engine
+  (native MD, ASE, TorchSim and LAMMPS). On all 2.76M OMol25 validation
+  structures, HyFF V1 and V1.5 form the entire speed–accuracy Pareto frontier
+  among 23 models, with **Mol-Pro-V1.5** reaching **4.57 meV/Å** force MAE
+  and **0.357 meV/atom** energy MAE at **15.5×** DPA4-Pro's speed. In our
+  Matbench Discovery evaluation, **Mat-Pro-V1.5** reaches **CPS 0.938** (on
+  par with DPA-4.1-Max at **76×** its MD speed) and **Mat-Flash-V1.5**
+  reaches **CPS 0.792** at **0.398 ms/step** (2.2× faster than DPA-4.1C-Air).
+  Weights, the `hyff` package and the updated technical report:
+  **[`AI4Science/hyff/`](AI4Science/hyff/)**.
 
 - **2026-11-26**: 📐 **HyProver is an agent workflow for pure mathematics that combines broad exploration with efficient token use.**
   As a run progresses, agents search the literature, investigate leads,
@@ -276,12 +290,16 @@ Trained models, each with its weights, inference code and technical report:
   counts to 512-dimensional embeddings and decodes them back to expression, and
   can be fine-tuned into a cell-type annotator. The 64 MB weights ship in the
   folder as part of the `hycell` package.
-- [`AI4Science/hyff/`](AI4Science/hyff/): **HyFF**, five machine-learning force
-  fields for molecular simulation (Presto, Vivace, Moderato, Andante and Largo;
-  2.3 million to 1.2 billion parameters, 83 elements), with the `hyff` package
-  for single-structure inference, NVE/NVT/NPT molecular dynamics and batched
-  prediction. The weights (9 MB to 4.8 GB per model) are a GitHub Release on
-  this repository; the package downloads and verifies them on first use.
+- [`AI4Science/hyff/`](AI4Science/hyff/): **HyFF**, eleven machine-learning
+  force fields across HyFF V1 (`presto`–`largo`, 2.3 million to 1.2 billion
+  parameters, OMol25) and HyFF V1.5 (`mol-flash`, `mol-pro`, `mat-flash`,
+  `mat-pro`, plus OMat24-pretrained `mat-flash-omat` and `mat-pro-omat`;
+  2.97 to 24.4 million parameters, molecules and inorganic materials), with
+  the `hyff` package for single-structure inference, analytical stresses,
+  NVE/NVT/NPT molecular dynamics, batched prediction, fine-tuning, and
+  CUDA-graphed ASE, TorchSim and LAMMPS interfaces. The weights (9 MB to
+  4.8 GB per model) are a GitHub Release (`hyff-v0.2.0`) on this repository;
+  the package downloads and verifies them on first use.
 - [`AI4Science/hypde/`](AI4Science/hypde/): **HyPDE**, a 323-million-parameter
   2D foundation model for partial-differential-equation simulations, trained
   from scratch on thirteen datasets of The Well and FlowBench. From the last

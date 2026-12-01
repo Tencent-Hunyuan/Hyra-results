@@ -15,8 +15,77 @@ import math
 
 import torch
 
-from hyff.registry import CAPTURE_ENGINES, NATIVE_ENGINES, REFERENCE_ENGINES
+from hyff.registry import CAPTURE_ENGINES, NATIVE_ENGINES, REFERENCE_ENGINES, V15_ENGINES
 from hyff.weights import load_model
+
+
+class _V15EngineAdapter:
+    """Uniform Engine adapter wrapping v1.5 FastEngine / FlagshipEngine for hyff.Engine and Simulation."""
+
+    def __init__(self, inner, backend: str):
+        self._inner = inner
+        self.backend = backend
+        self.device = inner.device
+        self.neighbors = inner.neighbors
+
+    def __call__(self, batch):
+        e, f, _ = self._inner.eval_gpu(batch['positions'], strain=False)
+        return e.reshape(1), f
+
+    def eval_gpu(self, positions, cell=None, *, strain=False):
+        e, f, s = self._inner.eval_gpu(positions, cell=cell, strain=strain)
+        return e.reshape(1), f, s
+
+    def set_cell(self, cell):
+        self._inner.set_cell(cell)
+
+    def energy_forces_stress(self, positions, cell=None):
+        e, f, s = self._inner.eval_gpu(positions, cell=cell, strain=self._inner.cell is not None)
+        return e.reshape(1), f, s
+
+    def stress(self, positions):
+        return self._inner.stress(positions)
+
+    def run_verlet(self, **kwargs):
+        return self._inner.run(**kwargs)
+
+    def close(self):
+        if self._inner is not None:
+            self._inner.close()
+
+
+def _v15_flash(checkpoint, positions32, numbers, cell, total_charge, multiplicity, skin, precision):
+    from hyff.engines import reference
+    from hyff.models.fast.engine import FastEngine
+    model, _ = load_model(checkpoint, 'cuda')
+    batch = reference.system_batch(positions32, numbers, cell, total_charge, multiplicity, 'cuda')
+    inner = FastEngine(
+        model, positions=positions32, numbers=numbers, cell=cell,
+        charge=total_charge, multiplicity=multiplicity, skin=skin, precision=precision,
+    )
+    adapter = _V15EngineAdapter(inner, backend='v15_flash')
+    return dict(
+        model=model, batch=batch, engine=adapter,
+        metadata=dict(backend='v15_flash', skin_A=float(skin), precision=precision,
+                      description=inner.precision),
+    )
+
+
+def _v15_pro(checkpoint, positions32, numbers, cell, total_charge, multiplicity, skin, precision):
+    from hyff.engines import reference
+    from hyff.models.flagship.engine import FlagshipEngine
+    model, _ = load_model(checkpoint, 'cuda')
+    batch = reference.system_batch(positions32, numbers, cell, total_charge, multiplicity, 'cuda')
+    inner = FlagshipEngine(
+        model, positions=positions32, numbers=numbers, cell=cell,
+        charge=total_charge, multiplicity=multiplicity, precision=precision,
+    )
+    adapter = _V15EngineAdapter(inner, backend='v15_pro')
+    return dict(
+        model=model, batch=batch, engine=adapter,
+        metadata=dict(backend='v15_pro', skin_A=float(inner.neighbors.skin), precision=precision,
+                      precision_mode=inner.precision_mode, description=inner.precision),
+    )
 
 
 def create_engine(kind, checkpoint, positions32, numbers, cell=None, total_charge=0.,
@@ -26,8 +95,14 @@ def create_engine(kind, checkpoint, positions32, numbers, cell=None, total_charg
                   conservation=None):
     if capture_branch_policy not in ('off', 'first', 'every'):
         raise ValueError('capture_branch_policy must be off, first or every')
-    if kind not in NATIVE_ENGINES + CAPTURE_ENGINES + REFERENCE_ENGINES:
+    if kind not in NATIVE_ENGINES + CAPTURE_ENGINES + V15_ENGINES + REFERENCE_ENGINES:
         raise ValueError(f'Unknown engine {kind!r}')
+    if kind == 'v15_flash':
+        precision = precision or 'tf32x3'
+        return _v15_flash(checkpoint, positions32, numbers, cell, total_charge, multiplicity, skin, precision)
+    if kind == 'v15_pro':
+        precision = precision or 'fp16'
+        return _v15_pro(checkpoint, positions32, numbers, cell, total_charge, multiplicity, skin, precision)
     from hyff.engines.capture.capacity import resolve_capacity_policy
     from hyff.engines.capture.long_range import resolve_long_range
     from hyff.engines.capture.fp64_conservation import resolve_conservation
@@ -257,3 +332,19 @@ class Potential:
         with self._spme(batch) or nullcontext():
             energy, force = energy_forces(self.model, batch, edges)
         return energy.detach(), force.detach()
+
+    def energy_forces_stress(self, positions, atomic_numbers, cell=None, total_charge=0., multiplicity=1,
+                             *, return_tensor_stress=False):
+        """Eager energy (eV), forces (eV/A), and stress (eV/A^3) via symmetric strain autograd."""
+        from contextlib import nullcontext
+        from hyff.engines.reference import system_batch
+        from hyff.graph import NeighborCache, energy_forces_stress as graph_efs
+        batch = system_batch(positions, atomic_numbers, cell, total_charge, multiplicity, self.device)
+        if self.cache.signature is not None and self.cache.signature[0] != tuple(batch['positions'].shape):
+            self.cache = NeighborCache(self.model.cutoff, self.skin)
+        edges = self.cache.get(batch)
+        with self._spme(batch) or nullcontext():
+            energy, force, stress = graph_efs(
+                self.model, batch, edges, return_tensor_stress=return_tensor_stress,
+            )
+        return energy.detach(), force.detach(), (None if stress is None else stress.detach())

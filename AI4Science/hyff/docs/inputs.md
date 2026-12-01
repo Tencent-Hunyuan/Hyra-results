@@ -8,7 +8,7 @@ All files are NumPy `.npz` archives. Units: Å, Å/ps (initial velocities), amu,
 | Key | Shape / dtype | Meaning |
 |---|---|---|
 | `positions_A` | (N, 3) float | positions in Å |
-| `atomic_numbers` | (N,) int | atomic numbers 1–83 |
+| `atomic_numbers` | (N,) int | atomic numbers 1–118 (1–83 for `presto`–`largo`, 1–94 for `mat-*`, up to 118 for `mol-*`) |
 | `box_A` | (3, 3) float, optional | periodic cell in Å, rows are lattice vectors, nonzero volume; omit for an isolated system |
 | `total_charge` | scalar, optional | default 0 |
 | `multiplicity` | integer scalar, optional | spin multiplicity 2S+1, default 1; a non-integer value is an error |
@@ -21,11 +21,11 @@ The single-structure keys plus:
 
 | Key | Shape / dtype | Meaning |
 |---|---|---|
-| `velocities_A_ps` | (N, 3) float64 | initial velocities in Å/ps (used as given; not drawn from the temperature) |
+| `velocities_A_ps` | (N, 3) float64 | initial velocities in Å/ps (`velocities_A_fs` in Å/fs is also accepted and converted automatically) |
 | `masses` | (N,) float64 | original atomic masses in amu (HMR is applied by the run, not in the file) |
 | `box_A` | (3, 3) float64 | required; periodic cell with positive volume (rows are lattice vectors; the starting cell under NPT) |
-| `constraint_pairs` | (C, 2) int64 | zero-based atom pairs with fixed distance (X–H bonds, rigid water); (0, 2) for flexible MD |
-| `constraint_distances_A` | (C,) float64 | target distance of each pair in Å |
+| `constraint_pairs` | (C, 2) int64 | zero-based atom pairs with fixed distance (X–H bonds, rigid water); `(0, 2)` or omit both constraint keys for flexible MD |
+| `constraint_distances_A` | (C,) float64 | target distance of each pair in Å (omit together with `constraint_pairs` for flexible MD) |
 | `total_charge` | scalar | required for MD |
 | `multiplicity` | integer scalar, optional | default 1; use an integer (e.g. `np.int64(2)`), not a float |
 | `water_idx` | (W, 3) int64, optional | water atoms (O, H, H) for hydrogen mass repartitioning; default: every constraint cluster of one O and two H |
@@ -65,7 +65,8 @@ Hugging Face layout: `weights.safetensors.index.json` (`weight_map` from tensor 
 holding one checkpoint may be passed instead of the file.
 
 The package ships `checkpoints/index.json`: for every model its files, sizes, sha256 and release asset
-names, and the release location: the `hyff-v0.2.0` release of `Tencent-Hunyuan/Hyra-results`, with URLs
+names, and the release location: the `hyff-v0.2.0` release of `Tencent-Hunyuan/Hyra-results` (it holds the
+weights of all eleven models), with URLs
 `https://github.com/{repo}/releases/download/{tag}/{file}` and asset names starting with `hyff-`
 (e.g. `hyff-presto-weights.safetensors`). Weights are
 downloaded into `$HYFF_HOME/checkpoints` (default `~/.cache/hyff/checkpoints`) on first use or with

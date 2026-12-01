@@ -6,7 +6,7 @@ import json
 import sys
 from pathlib import Path
 
-MODEL_CHOICES = ('presto', 'vivace', 'moderato', 'andante', 'largo')
+from hyff.registry import MODELS as MODEL_CHOICES
 
 
 class _ModelAction(argparse.Action):
@@ -47,11 +47,13 @@ def _parser():
                                    help='download and verify model weights into the cache directory')
     download.add_argument('models', nargs='+', metavar='MODEL', help='model names, or "all"')
 
-    infer = commands.add_parser('infer', parents=[common], help='energy and forces of one structure')
+    infer = commands.add_parser('infer', parents=[common], help='energy, forces and optional stress of one structure')
     _add_model(infer)
     infer.add_argument('--system', required=True, help='NPZ with positions_A and atomic_numbers')
-    infer.add_argument('--output', required=True, help='output NPZ with energy_eV and forces_eV_A')
+    infer.add_argument('--output', required=True, help='output NPZ with energy_eV, forces_eV_A (and stress_eV_A3)')
     infer.add_argument('--device', default='cuda', help='cuda (default) or cpu')
+    infer.add_argument('--stress', action='store_true',
+                       help='also compute ASE Voigt stress (eV/A^3) and virial (eV); requires box_A')
 
     md = commands.add_parser('md', parents=[common], help='molecular dynamics on a prepared system NPZ')
     _add_model(md)
@@ -101,6 +103,8 @@ def _parser():
                           help='weight of the squared energy error per atom, (eV/atom)^2')
     finetune.add_argument('--force-weight', type=float, default=1.0,
                           help='weight of the squared force error per component, (eV/A)^2')
+    finetune.add_argument('--stress-weight', type=float, default=0.0,
+                          help='weight of the squared Voigt stress error, (eV/A^3)^2 (default 0: off)')
     finetune.add_argument('--freeze', nargs='+', default=[], metavar='PATTERN',
                           help='keep parameters matching these name patterns fixed (e.g. "embedding.*" "blocks.0.*")')
     finetune.add_argument('--train-only', nargs='+', default=[], metavar='PATTERN',
@@ -110,6 +114,8 @@ def _parser():
     finetune.add_argument('--ema-decay', type=float, help='keep an exponential moving average of the weights')
     finetune.add_argument('--energy-key', help='atoms.info key of the energy (default: the frame\'s energy)')
     finetune.add_argument('--forces-key', help='atoms.arrays key of the forces (default: the frame\'s forces)')
+    finetune.add_argument('--stress-key', help='atoms.info key of Voigt/3x3 stress in eV/A^3 (default: frame stress)')
+    finetune.add_argument('--virial-key', help='atoms.info key of Voigt/3x3 virial in eV (converted via -W/V)')
     finetune.add_argument('--device', help='cuda (default when available) or cpu')
     finetune.add_argument('--gpus', type=int, default=1,
                           help='data-parallel GPUs of this machine (--batch-atoms is per GPU)')
@@ -138,8 +144,9 @@ def _parser():
 
 def _add_engine_options(parser):
     group = parser.add_argument_group('engine options (defaults: the model\'s fastest validated settings)')
-    group.add_argument('--engine', help='presto, vivace, moderato, andante, largo, reference or reference_cuda_graph')
-    group.add_argument('--precision', choices=('fp32', 'tf32x3'))
+    group.add_argument('--engine', help='presto, vivace, moderato, andante, largo, v15_flash, v15_pro, '
+                       'reference or reference_cuda_graph')
+    group.add_argument('--precision', choices=('fp32', 'tf32x3', 'fp16'))
     group.add_argument('--statistics', choices=('fp64', 'fp32'))
     group.add_argument('--edge-reserve', type=float, help='andante/largo edge buffer reserve (default 1.05)')
     group.add_argument('--long-range', choices=('native', 'dense', 'tree', 'auto', 'spme'),
@@ -158,9 +165,9 @@ def _models():
     for name in MODELS:
         directory = installed(name)
         status = f'installed ({directory / name})' if directory is not None else 'downloaded on first use'
-        rows.append((name, MODEL_INFO[name]['parameters'], MODEL_INFO[name]['active_per_atom'],
-                     size_text(download_bytes(name)), status))
-    header = ('model', 'parameters', 'active/atom', 'weights', 'status')
+        rows.append((name, MODEL_INFO[name].get('domain', 'molecules'), MODEL_INFO[name]['parameters'],
+                     MODEL_INFO[name]['active_per_atom'], size_text(download_bytes(name)), status))
+    header = ('model', 'domain', 'parameters', 'active/atom', 'weights', 'status')
     widths = [max(len(str(row[i])) for row in rows + [header]) for i in range(len(header))]
     for row in [header] + rows:
         print('  '.join(str(value).ljust(width) for value, width in zip(row, widths)).rstrip())
@@ -198,16 +205,27 @@ def _infer(args):
         missing = [key for key in ('positions_A', 'atomic_numbers') if key not in system]
         if missing:
             raise ValueError(f'{args.system} is missing {", ".join(missing)}')
-        # Values are passed unchanged; the model checks them (a non-integer multiplicity is an error).
-        energy, forces = model.energy_forces(
-            system['positions_A'], system['atomic_numbers'],
-            system['box_A'] if 'box_A' in system else None,
-            system['total_charge'] if 'total_charge' in system else 0.,
-            system['multiplicity'] if 'multiplicity' in system else 1)
+        box = system['box_A'] if 'box_A' in system else None
+        q = system['total_charge'] if 'total_charge' in system else 0.
+        m = system['multiplicity'] if 'multiplicity' in system else 1
+        stress = None
+        if args.stress:
+            energy, forces, stress = model.energy_forces_stress(
+                system['positions_A'], system['atomic_numbers'], box, q, m)
+        else:
+            energy, forces = model.energy_forces(
+                system['positions_A'], system['atomic_numbers'], box, q, m)
     target = Path(args.output)
     target.parent.mkdir(parents=True, exist_ok=True)
-    np.savez(target, energy_eV=np.float64(energy), forces_eV_A=forces)
-    print(json.dumps(dict(model=model.name, n_atoms=len(forces), energy_eV=energy)))
+    outputs = dict(energy_eV=np.float64(energy), forces_eV_A=forces)
+    summary = dict(model=model.name, n_atoms=len(forces), energy_eV=energy)
+    if stress is not None:
+        virial = hyff.stress_to_virial(stress, box)
+        outputs['stress_eV_A3'] = stress
+        outputs['virial_eV'] = virial
+        summary['stress_eV_A3'] = stress.tolist()
+    np.savez(target, **outputs)
+    print(json.dumps(summary))
 
 
 def _md(args):
@@ -269,10 +287,12 @@ def _finetune(args):
     summary = finetune(_model(args), train=args.train, output=args.output, weights=args.weights, valid=args.valid,
                        valid_fraction=args.valid_fraction, epochs=args.epochs, lr=args.lr,
                        batch_atoms=args.batch_atoms, energy_weight=args.energy_weight,
-                       force_weight=args.force_weight, freeze=args.freeze, train_only=args.train_only,
+                       force_weight=args.force_weight, stress_weight=args.stress_weight,
+                       freeze=args.freeze, train_only=args.train_only,
                        refit_element_energies=not args.no_refit_element_energies, ema_decay=args.ema_decay,
-                       energy_key=args.energy_key, forces_key=args.forces_key, device=args.device,
-                       gpus=args.gpus, seed=args.seed, resume=args.resume)
+                       energy_key=args.energy_key, forces_key=args.forces_key,
+                       stress_key=args.stress_key, virial_key=args.virial_key,
+                       device=args.device, gpus=args.gpus, seed=args.seed, resume=args.resume)
     print(json.dumps(dict(best=summary['best'], best_epoch=summary['best_epoch'], final=summary['final'])))
     return 0
 

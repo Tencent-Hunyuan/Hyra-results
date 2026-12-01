@@ -41,6 +41,33 @@ MODEL_CONFIG_FIELDS = EFM_CONFIG_FIELDS | {
     "scalar_expert_capacity", CHARGE_BOUND_KEY, "trunk_dot_soft_cap",
 }
 
+V15_PRO_CONFIG_FIELDS = frozenset({
+    "lmax", "mmax", "hidden", "channels", "edge_channels", "mlp_hidden",
+    "layers", "cutoff", "layer_cutoffs", "switch_width", "n_rbf", "radial_hidden",
+    "chem_dim", "avg_neighbors", "typical_degree", "so2_layers",
+    "attention", "attn_heads", "attn_dim", "attn_kind",
+    "grid_ffn", "ffn_channels", "grid_order", "grid_act",
+    "long_range_mode", "charge_bound", "sigma_spme", "ewald_k_cut",
+    "use_dispersion", "dipole_bound", "zbl", "pair", "chiral", "max_z",
+    "ffn_bound", "msg_receiver", "chem_condition", "edge_radial_cond",
+    "expert_rank", "exact_shifts", "robust", "norm_eps", "switch",
+    "rung", "atomic_numbers",
+})
+
+V15_FLASH_CONFIG_FIELDS = frozenset({
+    "hidden", "tensor_hidden", "edge_hidden", "mlp_hidden",
+    "chem_dim", "n_rbf", "layer_cutoffs", "block_switch",
+    "block_kinds", "block_edge_hidden", "switch_width",
+    "typical_degree", "num_experts", "element_experts",
+    "efm_blocks", "efm_channels", "angular_blocks", "angular_channels",
+    "thin_channels", "readout_blocks", "pair_cutoff", "pair_switch",
+    "use_long_range", "use_dipoles", "charge_bound", "dipole_bound",
+    "sigma_spme", "max_z", "cutoff", "lr_mode", "lr_rc", "lr_alpha",
+    "sender_layers", "identity_edge_io", "expert_rank", "gram_blocks",
+    "state_energy", "radial_hidden", "radial_depth", "radial_species",
+    "radial_species_symmetric", "switch", "atomic_numbers",
+})
+
 # Model identifiers in weights.json name a constructor in this package.
 _FACTORIES = {
     "hyff-l2": "hyff.models.base_model:build_model",
@@ -53,6 +80,8 @@ _FACTORIES = {
     "hyff-efm-charges-w256c1": "hyff.models.latent_charge_model:build_w256c1",
     "hyff-efm-charges-w704c1": "hyff.models.latent_charge_model:build_w704c1",
     "hyff-efm-charges-w576c4": "hyff.models.latent_charge_model:build_w576c4",
+    "hyff-v15-pro": "hyff.models.flagship.model:build_model",
+    "hyff-v15-flash": "hyff.models.fast.model:build_model",
 }
 # Identifiers written by earlier exports of the same architectures.
 _LEGACY_MODEL_IDS = {
@@ -66,6 +95,9 @@ _LEGACY_MODEL_IDS = {
     "main-w256c1-latentq": "hyff-efm-charges-w256c1",
     "main-w704c1-latentq": "hyff-efm-charges-w704c1",
     "main-w576c4-latentq": "hyff-efm-charges-w576c4",
+    "hyff-next-v2-unified": "hyff-v15-pro",
+    "hyff.models.c160_unified:build_model": "hyff-v15-pro",
+    "hyff.models.gen2_r161:build_model": "hyff-v15-flash",
 }
 
 _ALIASES = dict(_FACTORIES)
@@ -79,6 +111,9 @@ del _factory
 CHARGE_FACTORIES = frozenset(
     factory for name, factory in _FACTORIES.items() if name.startswith("hyff-efm-charges-")
 )
+V15_PRO_FACTORY = _FACTORIES["hyff-v15-pro"]
+V15_FLASH_FACTORY = _FACTORIES["hyff-v15-flash"]
+V15_FACTORIES = frozenset({V15_PRO_FACTORY, V15_FLASH_FACTORY})
 _CAPACITY_FACTORIES = frozenset(_FACTORIES[name] for name in (
     "hyff-efm-capacity", "hyff-efm-capacity-electronic", "hyff-efm-charges-w640c3",
     "hyff-efm-charges-w576c4",
@@ -89,6 +124,12 @@ _STRING_VALUES = frozenset({
     "m26", "l4a0", "custom", "element", "shared", "asinh", "layernorm",
     "sqrt", "mean", "inv_sqrt_blocks", "projector", "explicit", "sum",
     "degree", "hidden", "rbf", "all",
+    # HyFF v1.5 Flash / Pro configuration strings
+    "c2", "c3", "poly", "silu", "softmax", "sigmoid", "none",
+    "periodic_ewald", "spme_qeq_dipole_bj",
+    "v2_a_l4_full6", "v2_b_attn", "v2_c_lebedev_wbn", "v2_d_periodic_lr",
+    "rich", "lite", "scalar_terminal", "thin0",
+    "full", "full_bj7", "dsf", "self",
 })
 _NUMERICAL_FIELDS = frozenset({
     "policy", "layernorm_modules", "parameter_changes",
@@ -154,19 +195,24 @@ def validate_model_config(model_id, model_config):
             type(model_config["trunk_dot_soft_cap"]) is str and
             model_config["trunk_dot_soft_cap"] == "ABSENT"):
         raise ValueError("trunk_dot_soft_cap is not supported in this release")
-    if CHARGE_BOUND_KEY in model_config and factory not in CHARGE_FACTORIES:
+    if CHARGE_BOUND_KEY in model_config and factory not in CHARGE_FACTORIES and factory not in V15_FACTORIES:
         raise ValueError("A charge bound is supported only by latent-charge constructors")
-    fields = BASE_CONFIG_FIELDS if factory == _FACTORIES["hyff-l2"] else EFM_CONFIG_FIELDS
-    fields = fields | {"trunk_dot_soft_cap"}
-    if factory in CHARGE_FACTORIES:
-        fields = fields | {CHARGE_BOUND_KEY}
-    if factory in _CAPACITY_FACTORIES:
-        fields = fields | {"scalar_expert_capacity"}
+    if factory == V15_PRO_FACTORY:
+        fields = V15_PRO_CONFIG_FIELDS
+    elif factory == V15_FLASH_FACTORY:
+        fields = V15_FLASH_CONFIG_FIELDS
+    else:
+        fields = BASE_CONFIG_FIELDS if factory == _FACTORIES["hyff-l2"] else EFM_CONFIG_FIELDS
+        fields = fields | {"trunk_dot_soft_cap"}
+        if factory in CHARGE_FACTORIES:
+            fields = fields | {CHARGE_BOUND_KEY}
+        if factory in _CAPACITY_FACTORIES:
+            fields = fields | {"scalar_expert_capacity"}
     if any(type(key) is not str or key not in fields for key in model_config):
         raise ValueError("model_config contains fields outside the constructor schema")
     values = {}
     for key, value in model_config.items():
-        if key == CHARGE_BOUND_KEY:
+        if key == CHARGE_BOUND_KEY and factory in CHARGE_FACTORIES:
             from hyff.models.charge_bound import normalize_charge_bound
             values[key] = normalize_charge_bound(value)
         elif key == "trunk_dot_soft_cap":
@@ -176,7 +222,9 @@ def validate_model_config(model_id, model_config):
     return values
 
 
-def _check_numerics(model, requested):
+def _check_numerics(model, requested, *, factory=None):
+    if factory == V15_PRO_FACTORY and requested is None:
+        return
     actual = getattr(model, "numerical_execution", None)
     if not isinstance(actual, Mapping) or actual.get("policy") != LAYERNORM_POLICY:
         raise ValueError("Constructed model lacks the FP64 LayerNorm policy")
@@ -216,7 +264,7 @@ def build_model(config):
         raise ValueError("Model specification requires model_id and model_config")
     factory = factory_id(config["model_id"])
     values = validate_model_config(config["model_id"], config["model_config"])
-    bound = values.pop(CHARGE_BOUND_KEY, None)
+    bound = values.pop(CHARGE_BOUND_KEY, None) if factory in CHARGE_FACTORIES else None
     # trunk_dot_soft_cap="ABSENT" may appear in weight JSON files; it is never a constructor option.
     values.pop("trunk_dot_soft_cap", None)
     module, name = factory.split(":")
@@ -224,7 +272,7 @@ def build_model(config):
     if bound is not None:
         from hyff.models.charge_bound import install_charge_bound
         install_charge_bound(model, bound)
-    _check_numerics(model, config.get("numerical_execution"))
+    _check_numerics(model, config.get("numerical_execution"), factory=factory)
     return model
 
 

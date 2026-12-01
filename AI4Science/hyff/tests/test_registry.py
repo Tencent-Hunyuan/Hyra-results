@@ -191,7 +191,7 @@ class DiscoveryTests(unittest.TestCase):
 
 class NameAndOptionTests(unittest.TestCase):
     def test_aliases_are_silent_and_complete(self):
-        self.assertEqual(sorted(registry.MODEL_ALIASES.values()), sorted(registry.MODELS))
+        self.assertEqual(set(registry.MODEL_ALIASES.values()), set(registry.MODELS))
         for old, new in registry.MODEL_ALIASES.items():
             self.assertEqual(registry.model_name(old), new)
             self.assertNotIn(old, registry.MODELS)
@@ -216,6 +216,12 @@ class NameAndOptionTests(unittest.TestCase):
                             capacity_policy='auto'),
             'largo': dict(engine='largo', precision='tf32x3', statistics='fp64', edge_reserve=1.05,
                           long_range='auto', capacity_policy='auto'),
+            'mat-flash': dict(engine='v15_flash', precision='tf32x3', statistics='fp64'),
+            'mat-pro': dict(engine='v15_pro', precision='fp16', statistics='fp64'),
+            'mol-flash': dict(engine='v15_flash', precision='tf32x3', statistics='fp64'),
+            'mol-pro': dict(engine='v15_pro', precision='fp16', statistics='fp64'),
+            'mat-flash-omat': dict(engine='v15_flash', precision='tf32x3', statistics='fp64'),
+            'mat-pro-omat': dict(engine='v15_pro', precision='fp16', statistics='fp64'),
         }
         self.assertEqual(registry.DEFAULT_OPTIONS, expected)
 

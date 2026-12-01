@@ -142,6 +142,8 @@ class ChargeBoundTests(unittest.TestCase):
 
     def test_bound_only_supported_on_latent_charge_constructors(self):
         for name in models.SUPPORTED_MODEL_IDS:
+            if name.startswith("hyff-v15-"):
+                continue
             with self.subTest(model_id=name):
                 config = {KEY: C}
                 if name.startswith("hyff-efm-charges-"):
@@ -161,6 +163,8 @@ class ChargeBoundTests(unittest.TestCase):
 
     def test_trunk_absent_marker_or_no_marker_loads(self):
         for model_id in models.SUPPORTED_MODEL_IDS:
+            if model_id.startswith("hyff-v15-"):
+                continue
             with self.subTest(model_id=model_id):
                 self.assertEqual(models.validate_model_config(model_id, {}), {})
                 self.assertEqual(models.validate_model_config(model_id, {
