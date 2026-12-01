@@ -1,0 +1,17 @@
+# Research note — NOT A FACT
+
+[Back to knowledge](../../KNOWLEDGE.md#entry-d03954b78aa2ca7e)
+
+<!-- hyra:body -->
+Extended interface ledger (mathematical only; dispatch is in routes/report).
+
+Direct $h_\star$ interface. C006 requires one $\alpha(x)>0$ for both $A$- and $ZZ$-occurrences, with $\alpha\ge1/\operatorname{poly}(N)$ and $\eta\le\alpha g/8$. F049 supplies exact robust $A$-occurrences with $\alpha=L$, $\beta=E_{\rm base}+3M/4$, $\eta=0$ after $L$-fold repetition of the A-list and arbitrary external $Y$. F054 supplies exact robust $-\frac{11}{2}Z$ with $\alpha=1,\eta=0$. F055 supplies robust $+\frac54Z$ with $\alpha=1,\eta=\varepsilon$, so $\varepsilon=g/8$ is allowed for a promised occurrence source. The strong C014 asks for robust exact $+ZZ$ with fixed rational $c$: if $c=a/b$, use $L=aT$, $R=bT$, and sequential F049/C014 compression gives $aT(K_A+K_{ZZ})$. Affine variants need rational approximation and explicit bit/error bounds. F056 says the mirrored F017 fibre diagonal has one-local coefficient $b\in(0.2,0.2152)$; deterministic integer repetitions of $-11/2$ and $+5/4$ do not exactly cancel an arbitrary/irrational $b$, and F058 bars exactness for the reversed positive-pin family. F053 bars the separated repeated-branch architecture at comparable $L/R$ even with bounded diagonal fields. These are method failures for named families, not C006/C014 refutations.
+
+Source interfaces. F004 active weighted $\{A,ZZ\}$ hardness depends externally on PM; F026/F043 round to typed occurrence lists under explicit conventions and F057 handles explicit/fixed-hidden target SIH2 conventions. This shortcut becomes a completion pathway only after C006 and final controller treatment of F004. Route N seeks internal $\mathrm{TL}_3\to\mathrm{StoqLH}_2$ and $\mathrm{StoqLH}_2\to\mathcal T^{\pm,Z}$; V103 shows the source/target norm conventions and multi-mediator inverse must be handled exactly. Route T seeks internal singleton hardness; V105 shows the edge-ratio component needs explicit ceiling and $\pi_K$-domain repairs.
+
+Singleton/C012/C009 interfaces. C012 source $\operatorname{Occ}(K_0)$ with repetitions and explicit $P_G$; its output anchor-free Bell-core graph allows instance-adaptive affine parameters. F050/F052 constrain only natural calibration. C009 needs a single shared code/gadget realizing $-XX$ and $+ZZ$; F059 rules out one fixed-coefficient F030-scaling two-rail family. Isolated signed $XX$ might compose via F033/F030/F021/F026/F043; simultaneous overlap remains the hard point.
+
+Containment convention. F020 proves StoqMA containment for fixed effectively approximable $h$ and explicit rational $Q$. F057 amplifies same-$h$ instances to any fixed explicit $T$, handles fixed hidden $T$ by a hardwired rational dominator, and proves the per-instance union promise is all $a<b$, hence not covered by explicit containment. The original problem’s assertion that every fixed $h$ lies in StoqMA rules out taking that union as the intended convention unless a separate containment proof is supplied.
+
+Completion criteria still absent. Need either (i) C006/direct fixed-$h_\star$ simulator plus active or internal hard source and F020/F057; (ii) C012 plus F024/internal singleton and F020/F057; (iii) C009 plus C006 plus source and F020/F057; or (iv) a rigorous universal no-go/counterexample for all fixed $h$, which none of the scoped barriers provide. No local conditional, BPP anti-route or finite family failure is a final answer.
+<!-- hyra:end-body -->

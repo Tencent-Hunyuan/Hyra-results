@@ -1,0 +1,7 @@
+# Research note — NOT A FACT
+
+[Back to knowledge](../../KNOWLEDGE.md#entry-47c35e9be29cfd82)
+
+<!-- hyra:body -->
+Route inventory and allocation at this beat. R001 first assertion: active F002/F005/F012; frontier C005 (high3) or C008 (high5 with V023 repair). R002 counterexample: active, high7; no candidate after one substantive pass, now retasked to targeted audit of active interfaces. R003 direct quotient: parked as stated; high8 retasked to literature reconnaissance and, if retrieval remains unavailable, targeted verification of missing final bridges. R004 second assertion via first plus endpoint: active only for strict subcase; frontier C009 (high), high2 regularity/gradient, high4 C002. R005 second assertion directly: active, frontier high2 C^{2,1}/grad and high6 C007. Needed foundations: F009 has C1 and level graphs; still need a separate active lemma for u∈C^{2,1} on (0,∞), w_i=∂_iu solving the linearized equation classically, and sup_{t≥1}|∇u|≤C; assigned to high2. Near-term decision points: (1) C008 repair after V023; (2) C005 all-space or counterexample; (3) C009 yes/no; (4) C007 yes/no. A published counterexample to the original target would settle negatively; no such fact exists. Partial facts do not authorize completion. Last macro audit P001 was at 2026-11-20T08:57Z; this pass is under four hours and is an ordinary handoff, not the mandatory macro audit.
+<!-- hyra:end-body -->

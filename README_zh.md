@@ -22,6 +22,7 @@
 
 ## 动态
 
+- **2026-12-01** · [Results of benchmark HYM140](AI4Science/Results%20of%20benchmark%20HYM140/)收录 Hy4 解答的 52 道开放数学题，以及 HyProver 另外 13 道题的解答和研究资产。[Hy4 轨迹](https://github.com/Tencent-Hunyuan/Hyra-results/releases/tag/hym140-hy4-trajectories)包含全部 416 轮。
 - **2026-12-01** · [HyFF V1.5](AI4Science/hyff/)：面向分子与无机材料的 Flash / Pro 力场。Mol-Pro-V1.5 力误差 4.57 meV/Å，速度为 DPA4-Pro 的 15.5 倍；在 [Matbench Discovery](https://arxiv.org/abs/2308.14920) 上，Mat-Pro-V1.5 与已发表的最佳模型持平（CPS 0.938，自评），MD 速度为其 76 倍。
 - **2026-11-26** · [HyProver](AI4Science/hyprover/)：面向纯数学的智能体工作流。
 - **2026-11-20** · [HyEEG](AI4Science/hyeeg/)：电极布局无关的脑电基础模型，三个规模包揽六个冻结探测基准的前三名。
@@ -49,6 +50,7 @@
 | 和差集指数，`\|A+A\|` 与 `\|A−A\|` | 未解决 | **解决**：上确界恰为 2，且不可达 | [证明](https://github.com/linhaowei1/sum-diff-proof) · [arXiv](https://arxiv.org/abs/2607.27199) |
 | Petty 等距点集猜想 | 已证至 4 维（Makeev, 2005） | **证明 5 维情形** | [论文](AI4Science/petty_dimension_five/) |
 | Yau 圆周作用猜想（无限制形式） | 未解决 | 7 维**反例** | [论文](AI4Science/yau_circle_action_conjecture/) |
+| Results of benchmark HYM140 | 65 道开放问题 | Hy4 解答 **52** 道，HyProver 另外解答 **13** 道并提供研究资产 | [成果](AI4Science/Results%20of%20benchmark%20HYM140/) · [Hy4 轨迹](https://github.com/Tencent-Hunyuan/Hyra-results/releases/tag/hym140-hy4-trajectories) |
 | Beurling–Ahlfors 变换的一致 `Lᵖ` 系数 ↓ | 1.575（Bañuelos–Janakiraman, 2008） | **1.523958** | [论文](AI4Science/beurling_ahlfors_bellman/) |
 | 部分 Hadamard 矩阵计数的临界指数 ↓ | 3（Davis, 2026） | **2** | [论文](AI4Science/partial_hadamard_counting/) |
 | 接近单位元的换位子，`O(logᵏ(1/ε))` ↓ | k = 4（Bilich，改进 Tao 的 k = 5） | **k = 3** | [论文](AI4Science/commutator_log_cubed/) |

@@ -1,0 +1,7 @@
+# Research note — NOT A FACT
+
+[Back to knowledge](../../KNOWLEDGE.md#entry-4ec26a4bbef6b802)
+
+<!-- hyra:body -->
+The intended application must avoid the revoked L007 defect. In the L010 route the theorem supplies a genuinely labelled graph $\varphi^*(\theta)=(\theta+a_k(\theta),J_k+b_k(\theta))$ with $C^0$ control of $b_k$ relative to $J_k$, not an unlabelled actual-graph norm. If high's statement is formulated for the rescaled $G_k$, set source action $J=J_k+h_ky$, use F023 to verify exactness/degree one and derivative estimates; then theorem output $y=I_k+\Delta_k(\theta)$ must satisfy $|I_k+\Delta_k|<1$, preferably by proving $|\Delta_k|<1/4$ and applying on a core/larger strip as high's statement permits. Directly applying a local/source-to-target theorem to $N$ on $D(J_k,R_k)$ is an alternative only if $R_k<J_k$ and the constants are explicit enough. In both variants the angular displacement $a_k$ must be $C^2$-small and the action displacement $b_k=h_k\Delta_k$ must be $o(J_k)$; positivity and containment are immediate from $R_k<J_k/2$ and smallness. Cauchy on a thinner angular strip upgrades first-derivative bounds on $\Delta(\rho_0/2)$ to real $C^2$ bounds at a fixed $\rho_0$. The action label for F029 may be the prescribed base $J_k$; it need not equal the theorem's unlabelled actual value. F037 already gives the needed estimates for any $M\ge2L+8$, so once high's theorem gives an explicit polynomial threshold one can increase $M$ rather than vary the normalizer with $k$.
+<!-- hyra:end-body -->

@@ -1,0 +1,7 @@
+# Research note — NOT A FACT
+
+[Back to knowledge](../../KNOWLEDGE.md#entry-6d64ef41a12d4db9)
+
+<!-- hyra:body -->
+F004 audit details are in E007 (entry-a20a474e00f2b948). The direct repair is to change the statement to allow possibly empty S explicitly, then in proof return zero for S=empty; for nonempty S, if M=0 note that ||x-u||_2<=0 implies x=u, so Y(t)=0 and v=u=x; only in the case M>0 define theta and apply Chebyshev. Since the algorithm does not receive M, this is a proof-only branch. For high2's locator candidate, V021's repair hints from the verifier already identify the concrete changes: correct the dual-annihilator description to allow unrestricted last coordinates, define integer ceil-based capped preallocation with explicit phi_max/D/q_v, prove prefix inequalities, and specify abort output. V020 requires only fixing glossary conflict H_k on resubmission. My fact_review permission result is a service role boundary, not a mathematical acceptance or rejection; under the standing contract I will not mutate facts locally. Checklist for incoming composition proofs remains: active-vs-literature dependencies only as cited with exact hypotheses, fixed X versus prior randomness conditioning, query locations independent of answers, F003 with k<N/2 and 2k-sparse anchor residual, sigma=0 branches, no reuse across grid scales without a proven bank property or independent copies, repeated anchor selection, every-execution query/runtime caps, full-FFT branch, complex signs, and proper k rather than 2k output.
+<!-- hyra:end-body -->

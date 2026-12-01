@@ -1,0 +1,23 @@
+# Research note — NOT A FACT
+
+[Back to knowledge](../../KNOWLEDGE.md#entry-d9daea21fd012d45)
+
+<!-- hyra:body -->
+Detailed audit notes.
+
+1. Convention. The fixed-hidden reading fixes $\widehat T$ before instances are processed and allows a finite reduction or verifier to hardwire one rational lower bound/dominator whose existence is proved. This is the convention enabling F020 containment. F057 item 4 shows the instance-wise union reading is the set of all $a<b$, is strictly larger than every fixed-$\widehat T$ promise, and is not handled by F020/F137. F137's boundary clause is therefore material, not cosmetic. The original problem's assertion that every fixed-$h$ instance is in StoqMA and the verifier convention with size-only thresholds support the fixed-hidden reading.
+
+2. Source normalization. F004 gives StoqMA-hardness for positive rational weights bounded by an input-length polynomial, with terms $A=-X+\frac34Z$ and $ZZ$ after global $Z$-conjugation of the PM theorem. For a fixed language/reduction, F137 hardwires rational polynomials $B_L,G_L$ bounding output weights and inverse gaps, then appends isolated qubits until the new length dominates both. Appending isolated qubits leaves the spectrum, thresholds and YES/NO unchanged. This converts F004's hidden bounded convention to the explicit $\mathcal W$ with $w_i\le N$ and $g\ge1/N$.
+
+3. F043. With $P_B=P_G=\xi$ in $\mathcal W$, the choices $R_B=\xi$, $R_G=2\xi$, $B_0=1$ satisfy all F043 hypotheses. Since source-promised strings have $M\le N$ and $g\ge1/N$, F043's fallback condition $8M>9ND(N)g$ cannot fire: $8M\le8N$ while $9ND(N)g\ge9N(3N)(1/N)=27N$. The output has repetitions allowed, ordinary length $L\ge N$, and promise gap $\ge1/R_G(L)$. This is exactly the fixed rational occurrence bound accepted by F135.
+
+4. F135/F132. F135's proof starts from active F132. For the input lists it sets $K_{\rm ch}=\lceil C_\star N^{10}(1+1/g)^3\rceil$, $L=11K_{\rm ch}/2$, $\alpha=1/(16L^3)$, and dyadic $\varepsilon_{\rm port}$ with $1/\varepsilon_{\rm port}$ polynomial in $N$. The displayed inequalities force $m,M\le L$ and make the three F132 error terms plus port error at most $\alpha g/16$. Its precheck $gR_G(N)\ge1$ and fixed fallback keep the algorithm total; on promised inputs the precheck always passes. The output graph uses distinct ordered $h_\star$-edges with coefficient one, $\eta=\alpha g/16$, $\alpha\ge1/P_A(N)$, $n_{\rm out}\ge N$, and output gap $\ge1/Q(n_{\rm out})$ for $Q=(8/7)P_AR_G$. Since $Q$ has nonnegative coefficients and $N_{\rm out}\ge n_{\rm out}$, the output also satisfies the ordinary-length $Q$-promise. I read the complete F135 proof; its paragraph on the source wording explicitly limits the inherited explanatory sentences to nonhypotheses.
+
+5. F057 alignment. To target fixed hidden $\widehat T$ with unary $n$, choose rational $\gamma$ with $0<\gamma\le\widehat T(t)$ for all positive integers $t$; positivity on the integers plus eventual growth gives a positive infimum. Apply F057 item 1 to $S=Q_\star$, $T(X)=\gamma$. The block-disjoint copy map multiplies the Hamiltonian and thresholds by $\ell=K(1+L)^r$, preserves distinct ordered edges, and gives output gap at least $K/A_S\ge1/\gamma$. Because $1/\gamma\ge1/\widehat T(n_{\rm out})$, the final output is promised in the unary hidden problem. The fallback remains valid. Explicit $Q_\star$-completeness is the same construction without the last amplification plus F020.
+
+6. Containment. For F137's hidden target choose a rational nonnegative-coefficient polynomial $Q$ with $Q(t)\ge\widehat T(t)$ for all positive integers. Since $n\le N$ and $Q$ is nondecreasing, every hidden-promised instance satisfies $b-a\ge1/Q(N)$, so F020 gives containment under the stated verifier convention.
+
+7. Lifecycle and unrelated facts. Current snapshot 1007 shows V250/V251/V252 as latest feedback; F138/F139 are active but are C016/C012 no-go facts. The F137 transitive set consists of F004, F043, F135, F057, F020 and, recursively, F132, F096, F122, F127, F041, F038, F007. Each was checked as current verified revision 1, with no revocation/supersession fields. Previous recommendations/supersessions and rejected proofs are irrelevant; F083 remains revoked. Supersession attempts V247/V248 on F126 were not applied and are unrelated.
+
+8. Outcome. Under the fixed-hidden convention, the original requested existence has a published verified positive proof F137. The remaining mathematical tasks C009/C012/C015/C016/C018/C020 and an internal-source variant via F107 are independent and no longer on the critical path. Main should not cite F137 for the instance-wise union or for uniform extraction from non-effective hidden polynomials.
+<!-- hyra:end-body -->

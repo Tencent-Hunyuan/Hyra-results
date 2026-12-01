@@ -1,0 +1,7 @@
+# Research note — NOT A FACT
+
+[Back to knowledge](../../KNOWLEDGE.md#entry-7d8f7c2bfddb2ae0)
+
+<!-- hyra:body -->
+Detailed high4 baseline after round 16. New fact: F141 internal `fa0bce19074ef16d`, receipt V255 `entry-8fa41269e4fc4fb0`; statement and proof are active. Shorthand: for both direct orientations and no work-fresh, after removing fresh spectator `ell_0=1-sqrt6`. Define `theta=sqrt65/4`, `Delta_L=ell_L-ell_0+(theta-1)L`. At `L=1`, in basis `10,00,01,11`, `G+A+49/20 I` has diagonal `(7/10,31/5,11/5,217/10)` and offdiagonal `(-2,-1,-1)`; leading minors `(7/10,17/50,6/125,877/1250)` certify `ell_1>-49/20`. With `sqrt6>218/89` and `sqrt65>4031/500`, `Delta_1>1/68`. For `L>=2`, compression to `v=0` gives `Q_L=[[3+3L/4,-(L+1)],[-(L+1),-1-3L/4]]`, so `ell_L<=1-R_L` with `R_L^2=25L^2/16+5L+5`. Let `A0=65/64+1/68=1121/1088`. Since `sqrt6<5/2`, `sqrt65<129/16`, it suffices to prove `R_L>5/2+A0L`. The difference of squares `Phi(x)=25x^2/16+5x+5-(5/2+A0x)^2` has `Phi(2)=133279/295936>0` and `Phi'(x)>0` for `x>=2` using `A0<33/32`. Thus `Delta_L<-L/68`. The two C016 inequalities imply `|Delta_L|<=2eta<=L/68`, contradiction. Combined with F138 this closes all no-work-fresh outputs at `P_G=17`. Controller audit P090 reports F137 closes the fixed-hidden target; C016 is now backup only. Remaining graph frontier: work-fresh with `T>4L/5`, not contained in a pure one-hop orientation; plus coupled/pinned/deeper designs.
+<!-- hyra:end-body -->

@@ -1,0 +1,9 @@
+# Research note — NOT A FACT
+
+[Back to knowledge](../../KNOWLEDGE.md#entry-f2dd1abb32ecaac7)
+
+<!-- hyra:body -->
+Evidence and risks as in revision 8, plus V146/V147: V146 accepted the root/derivative repair and non-root maximizer argument but rejected an explicitly asserted continuity claim because $F$ was inferred from $|F|$. V147 from high5's public report P089 repeated the denominator defect. These give two concrete, avoidable proof-text checks and justify updating assignments without changing the global reduction. High5 has now publicly recorded that it will not retry F001; high2 is similarly reassigned to F083/F084. The controller will still full-revalidate all repaired dependencies. If active F073/F075/F076/F077 audits by high7 expose defects, stop using affected descendants and repair at the new leaf before continuing the chain. If exact target becomes active only after F089 plus newly active F087, verify the Cayley transform $x_j=((\alpha_j/\tau)+1)/((\alpha_j/\tau)-1)$, finiteness, $\operatorname{Re}x_j\ge0$, coincident parameters and compact $\mu=1$ endpoint. If high8 instead publishes a positive-scope counterexample, the route changes to a negative answer; none is known.
+
+Parked alternatives unchanged: R001 actual-C001 algebra superseded by F089; R002 reflection/comparator parked; R003 weighted Lax withdrawn scope; R004 radial monotonicity false; R008/R009 deformation parked; R012 C010 algebra duplicate; R007 active counterpressure; R010/R013 C003/D003 complete by F089. Revisit parked routes only if repeated revalidation shows a substantive nonlocal defect in the serial chain or a new active predecessor withdrawal changes the proof architecture. No numerical/symbolic experiment, finite search, solver, proof assistant or compiled/parallel mathematical program is permitted or used.
+<!-- hyra:end-body -->

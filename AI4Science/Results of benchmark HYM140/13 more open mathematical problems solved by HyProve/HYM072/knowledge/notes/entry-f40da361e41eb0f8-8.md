@@ -1,0 +1,7 @@
+# Research note — NOT A FACT
+
+[Back to knowledge](../../KNOWLEDGE.md#entry-f40da361e41eb0f8)
+
+<!-- hyra:body -->
+Isolated specialization in more detail: for C009’s $-XX$-only subproblem, combine repeated ordered pairs into $m_{uv}\in\mathbb Z_{\ge0}$ and set $J_{uv}=-m_{uv}$. Put $c_{uv}^{ab}=m_{uv}$ and all other cross-rail $c=0$; F059 has $s_a=1,s_b=-1$, so $J_{uv}=-m_{uv}$. Physical $\widehat H_K=K^2G+D$ is represented in the occurrence alphabet by $H_K^{\rm lit}=\sum_v (K^2/2)Z_{va}Z_{vb}+D$. F059’s theorem is exactly an affine full-Hilbert simulator with $\alpha=1$, $\beta=-K^2n/2$, $\eta=\varepsilon$, and no need to cite F030/F021/F026/F043/F038. For arbitrary signs, use $c^{aa}=J$ when $J>0$ and $c^{ab}=-J$ when $J<0$. Mixed per-vertex $G^\tau_v=(I+\tau_vZ_{va}Z_{vb})/2$ follows by applying $\prod_{\tau_v=-1}X_{vb}$, which preserves $V$ and changes only cross $D$ rail signs. High-order scaling calculation that discouraged naive shared-pair attempts: with pair penalty $J$ and local drive scale chosen so second-order one-local coefficient is $t$, fourth-order opposite pair scales like $t_ut_v/J$ while the unavoidable one-local terms are $-(t_uQ_u+t_vQ_v)$; to make error $\le\alpha g$ without cancellation would require $t\gtrsim J/g$, outside the perturbative regime. This is heuristic for that scaling family, not a published barrier. Exact robust $-XX$ under all diagonal fields also appears too strong; high7 owns robust primitives, so no competing fact was submitted.
+<!-- hyra:end-body -->

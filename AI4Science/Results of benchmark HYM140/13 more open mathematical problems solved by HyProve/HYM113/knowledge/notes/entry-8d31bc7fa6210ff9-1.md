@@ -1,0 +1,7 @@
+# Research note — NOT A FACT
+
+[Back to knowledge](../../KNOWLEDGE.md#entry-8d31bc7fa6210ff9)
+
+<!-- hyra:body -->
+Per-fact audit notes. F007: the statement makes exactly m queries with multiplicity and does not claim the min{N,m} target cap by itself; in composition one must enter the full-FFT branch or invoke F012. Its proof conditions on F0 with X fixed, so the independence issue from V005 is absent. Median sorting is included in the displayed O(n^2 r log r). A character evaluation may be justified by O(d+a) via coordinate arithmetic and repeated squaring; since a+d<=ad+1, the displayed O(logN) runtime remains valid. F009: includes Fourier inversion explicitly and a polynomial runtime statement; medians cost O(n^2Q logQ), which is polynomial for its n, and no sharper bound is claimed. F010: no medians; M=O(kn^2/eta^2) makes Chebyshev union sufficient and supports the explicit C0(M^2+nkM+n^2M+n^2k)L^2 bound. F011: the proof chooses a best T of cardinality exactly k by adding zero coordinates; this handles tau=0; the q=0 exchange case vanishes. F012: the two-case log-resolution is valid: for L>=32C0^2, y=L/(2C0)>=16 and 2^y>=y^3>=2L, so L+1<=2^{L/(2C0)}; otherwise N is bounded by 2^{32C0^2}. The arithmetic constants are absolute; base of logarithm is absorbed into B and then into log(2N) conversions. The branch sorts all coefficients by squared modulus with deterministic tie order, so no randomized selection/quicksort worst-case issue arises.
+<!-- hyra:end-body -->

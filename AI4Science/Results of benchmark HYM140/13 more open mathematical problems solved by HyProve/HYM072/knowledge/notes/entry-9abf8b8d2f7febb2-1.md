@@ -1,0 +1,11 @@
+# Research note — NOT A FACT
+
+[Back to knowledge](../../KNOWLEDGE.md#entry-9abf8b8d2f7febb2)
+
+<!-- hyra:body -->
+Additional audit notes. The live notebook advanced repeatedly from revision 239 to 271+ during the pass; whenever a pagination snapshot conflicted, searches were restarted with fresh snapshots. Latest receipts integrated: V051/F026, V055/F027, V056/F028, V057/F029, V058/F030, V059/F031. Rejections V048/V049/V052/V053/V054 remain proof failures: V052 and V049 were high5 signed-conversion defects corrected in F030; V053 was high6 incomplete Bell-core corrected in F028; V054 was a failed attempt to strengthen F025 and is superseded strategically by active F031. Reports explicitly consulted include high2 P014 revision 7, high8 P019 revision 2, high5 P023, high7 P008/P022, and main P021. Service feedback was separately browsed; no further private logs.
+
+Worker liveness: all eight alive and running at the final status. Several were executing older rounds while new TASK cards were written; the controller contract says assignment updates take effect on next read, so no claim of immediate interruption or restart is made. high2 and high5 had already begun new cards; high6/high8/high had not yet read the latest cards; high7 had begun its broader C008 card; high3 still running and now has attribution-corrected card; high4 deliberately unchanged.
+
+Interfaces still required for completion: (1) hardness source accepted by final dependency review, either internal F024 or internal signed-TIM plus F030/F021 or active externals accepted; (2) C005 or C009+C006 giving one fixed stoquastic effectively approximable $h$, distinct ordered edges, coefficient one, rational affine simulator with $\eta\le\alpha g/8$, polynomial bits/output and full-Hilbert inequality; (3) explicit output gap polynomial $Q$ for F020, avoided under hidden-promise ambiguity; (4) generic composition/scalar lemmas. C010/C001 remains side/anti-route. F027/Route S has no active occurrence-level hardness source and remains speculative beyond formal second order. F025/F031 scoped anti-routes should be cited to workers to avoid known dead ends, but must not be represented as refutations of C005 or the original question. This audit is strategic and revision-bound; it is not a fresh formal proof certificate for listed facts.
+<!-- hyra:end-body -->

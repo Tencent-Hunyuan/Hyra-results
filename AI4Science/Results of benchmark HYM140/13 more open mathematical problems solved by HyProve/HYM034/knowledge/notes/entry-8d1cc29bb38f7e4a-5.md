@@ -1,0 +1,7 @@
+# Research note — NOT A FACT
+
+[Back to knowledge](../../KNOWLEDGE.md#entry-8d1cc29bb38f7e4a)
+
+<!-- hyra:body -->
+Route inventory at this beat. R003 active: mechanism weighted coordinates/shears, frontier exactly R005. R005 active and now central: inputs F009/F010/F013/F014/F017, evidence against only rejected proof methods (not propositions), obstacles global/local annulus theorem wording and quantitative normal-form estimates across shrinking strips. High3 integrates prescribed-frequency application; high handles exact cutoff/extension; high4 handles quantitative normal-form estimates; high5 handles extended-target rescaling; high7 handles graph-to-oval; high8 keeps L007/measure branch. Revisit high5/high8 if L008 succeeds; revisit R008 if annulus branches stall. R006 completed: F005/F007/F008/F003/F012. R009 completed conditionally: F015/F018/F019. R004 parked with revisit if R003/R005 fails or a shorter i=1 route appears; it would still require KAM ovals. R007 active counterpressure with F016 membership caveat; revisit if R005 publishes a counterexample, then park. R008 active alternative with revisit condition of textual integrable/finite-order discovery. Anti-routes: F016 is one-source only; F018/F019 are conditional; F014/F013 are duplicates but both verified with no withdrawal; a positive common-interior theorem would not settle exterior/arbitrary original; pointwise/everywhere conclusions do not follow without F006/F011; numerical search is forbidden by run policy and in any case would not be proof.
+<!-- hyra:end-body -->

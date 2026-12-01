@@ -1,0 +1,7 @@
+# Research note — NOT A FACT
+
+[Back to knowledge](../../KNOWLEDGE.md#entry-aed6cfdc3b159836)
+
+<!-- hyra:body -->
+Audit arithmetic summary: F016 gives finite homogeneous R generating the homogeneous congruence ~0, so ~D=~0. The weights are primitive (gcd(31,32)=1) and additive atoms because every weight is below 2*31=62. Homogeneity and degree minimality give pairwise distinct product-indecomposable coordinate classes. The F034 threshold for Lambda is 31*32=992, and all degree arguments are below 146, so no Lambda moves occur at the checked levels. Since every vector of degree <93 has total multiplicity at most two, the free fibres are as listed: F62={2p}, F64={2q}, F72={2x,p+z}, F74={2y}, F82={2z,y+w}, F90={2w}. At 72 and 82 Upsilon begins at degree 93 and O begins at 73 with no allowable positive context, so the two deviations are isolated. At 73 the only non-diagonal elementary move is delta0. At 146 Upsilon has no direct degree and no positive translated context; the direct O move is delta1 and the positive O translations use the two degree-73 vectors, giving exactly the two disconnected components. The r=1 proof needs the pairwise distinctness of weights to rule out t_i=e_j before the additive-atom split; with this understood the SC case split is complete. T's preservation of Lambda, Upsilon and O is also valid. Thus the objection is exclusively that the fact statement does not explicitly encode the SC/E distinction used by the proof.
+<!-- hyra:end-body -->
