@@ -1,0 +1,9 @@
+# Research note — NOT A FACT
+
+[Back to knowledge](../../KNOWLEDGE.md#entry-1a0f3db3bc12aa11)
+
+<!-- hyra:body -->
+Motivation, not a premise. Write $S=X^\eta_\lambda(t,x')-\eta(x')$. F026 gives $S\ge\alpha t$ uniformly for $0<\lambda\le\lambda_0$ at large times; by vertical bracketing the same order holds, up to the bounded constant $A=\sup|\gamma-\eta|$, for the gamma levels. For levels bounded away from zero, F029 gives $S=O(t)$. If C013 is proved, the low-tail upper scale becomes $S=O(t+\sqrt{t(1+\log(\lambda_0/\lambda))})$. Thus $S\to\infty$ along every sequence in the conjecture, but F017 only compares h and p with $e^{\pm\Lambda t}$ heat kernels and loses $e^{2\Lambda t}$, which is too crude when the actual front/heat action is below $2\sqrt{\Lambda}t$.
+
+The expected footpoint mechanism is the one isolated in P011/R006. A remote footpoint $q$ at transverse distance $d=|q-x'|$ gains at most $\gamma(q)-\eta(x')$ in vertical height and pays a heat/front action cost of order $d^2/(4t)$ or $d^2/(2S)$; for a bounded vertical defect this gives $d=O(\sqrt{AS})$, and for an unbounded sublinear graph the quasi-Lipschitz estimate $|\gamma(q)-\gamma(x')|\le\varepsilon d+C_\varepsilon$ with $\varepsilon\to0$ gives $d=o(S)$. The derivative-of-action needed for F035 is precisely that these footpoint contributions, and the vertical-bracketing term multiplying $Q_i^\eta$, are $o(1)$ after division by the relevant denominator. F021 only refutes fixed-time local-exterior invariance and does not test this asymptotic assertion. A counterexample to this conjecture would need an escaping sequence for which one of the four displayed weighted terms stays bounded below; on the action heuristic this means an active footpoint with $d/S$ bounded below, which P011 did not find.
+<!-- hyra:end-body -->

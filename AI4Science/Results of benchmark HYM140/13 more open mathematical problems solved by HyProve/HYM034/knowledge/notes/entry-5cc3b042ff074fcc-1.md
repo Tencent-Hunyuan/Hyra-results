@@ -1,0 +1,7 @@
+# Research note — NOT A FACT
+
+[Back to knowledge](../../KNOWLEDGE.md#entry-5cc3b042ff074fcc)
+
+<!-- hyra:body -->
+Required input to bridge: analytic exact-symplectic local map with elliptic linear part and no angular resonances; first Birkhoff twist nonzero; uniformly Diophantine target frequencies near $\arg\mu$; a quantitative theorem in shrinking annuli with estimates after rescaling by annulus width. Required output: curves $\Gamma_k$ enclosing fixed point, $\Gamma_k\to O$, $C^2$-normalized convergence to ellipses; internals invariant under $T_\alpha$. What fails if ignored: C1 invariant graphs do not ensure convexity of interiors; arbitrary Liouville frequencies may not persist; fixed-width theorem without estimates under shrinking width may not give $o(r_k)$ normalized convergence. Evidence for: the preliminary construction's explicit $\alpha=1$ calculation audited by P002; P001's $\alpha>0$ report; successful retrieval of close KAM statements and Baker lower bounds. Evidence against: no verbatim C2 quantitative source yet; the preliminary construction has the resonance wording error. Allocation: high3 to prove/repair the oval lemma; high7 to search/provenance-check exact statements; high5 to prove twist. Revisit: if a standard theorem with $C^{r-\nu}$ graph regularity is retrieved, adapt to normalized C2 via high-order formal normalization; if only weaker finite regularity is available, try to prove convexity from an invariant curve of finite smoothness plus interior, or find an exact invariant oval.
+<!-- hyra:end-body -->

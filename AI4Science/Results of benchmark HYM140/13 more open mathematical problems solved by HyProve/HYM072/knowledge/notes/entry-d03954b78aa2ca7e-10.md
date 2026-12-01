@@ -1,0 +1,19 @@
+# Research note — NOT A FACT
+
+[Back to knowledge](../../KNOWLEDGE.md#entry-d03954b78aa2ca7e)
+
+<!-- hyra:body -->
+Route interfaces and revisit conditions:
+
+1. Set/D architecture. F004 gives bounded positive-weight hardness for $ZZ$ and $A=-X+\frac34Z$, with an external PM reference in its stored proof. F009 gives an exact distinct-edge bridge for $\operatorname{Occ}_1(A)$ using $h_\diamond$. F001 only rounds one two-qubit singleton term; closing requires a common-scale finite-set rounding for both one-local $A$ and two-local $ZZ$ occurrence lists, then C006 for $h_\star$, then containment for that rational fixed $h_\star$. C006 allows rational $\alpha(x)$ with $\alpha\ge1/P_A(N)$, so $\alpha$ may be chosen polynomially large; integer multiplicities of fresh A gadgets, chain ZZ gadgets, and pure one-edge local correctors can handle incommensurable fixed gadget coefficients if all rounding/local residuals are bounded by $\alpha g/8$. Ignoring diagonal multiplicity or common scale would invalidate the reduction.
+
+2. Singleton architecture. C004 asks for bounded positive-weight hardness of $K_0=-XX+2ZZ$; F001 then gives $\operatorname{Occ}(K_0)$; C005 asks for a distinct-edge bridge with repetitions. F011 excludes pinned-mediator formal second order with $PV_{\rm act}P=0$; F015 excludes independent work-conserving star fibre gadgets for positive $ZZ$; F014 does not apply to $K_0$. Viable C005 needs coupled mediator chains, exact $PVP\neq0$, entangled/non-fibre subspaces, direct two-work mechanisms, or another full-spectrum construction with one fixed h and one common scale for $-XX$ and $+2ZZ$.
+
+3. Selector/perturbative H and S. F003 excludes full-Hilbert operator simulation of Hecker’s selector by two-local terms. F006/F010/F013 exclude progressively broader single-reference second-order selectors; F013 still assumes exactly one low basis string per selector value. F011 excludes the broad formal diagonal-penalty mediator sign cone with $PV_{\rm act}P=0$. These do not close unpinned cores, active $PVP\neq0$, multi-reference/quantum low spaces, offdiagonal $H_0$, or higher order.
+
+4. Direct history. F016 now closes exact first-order $P$-compression on full-work history spaces for standard Feynman $L$: only identity or single-coordinate flips are possible for every time step. F012 remains useful for more general $L$ with head-diagonal controls. P012’s domain-wall $-\mu XX$ adjacency is therefore not a route to general reversible computation at first order; it produces only trivial gates within F016 and still has a naive checker penalty/leakage ratio obstruction. Continue direct work only in higher-order simultaneous data-clock transitions, data-dependent allowed subspaces, multi-history/encoded time registers, or non-history constructions.
+
+5. Structural algorithms/anti-routes. F008 places bounded positive-weight and coefficient-one $F=-XX-YY$ in promise-BPP. F014 places same-string $|ss\rangle$ common-product-ground $h$ in P. It does not cover $F$, Hecker $h_S$, $K_0$, $h_\diamond$, or $h_\star$. Broad BPP proofs must handle bit-model Markov-chain simulation and empty/isolated cases; V036 was rejected for exactly those reasons and repaired only into narrower F014.
+
+6. Containment interface. For a rational chosen $h$, a complete proof may specialize, but must still respect size-only thresholds, inverse-polynomial gap under a stated polynomial convention, effective approximation, and self-contained promise definitions. F007 is a dyadic-substochastic primitive. V028/V030 identify concrete repairs: define WLH/Occ/ULH internally, include approximation/Gamma denominators in precision, and repair uniform-edge selector averaging with an $M$-factor per branch or target $H/M$. P008 shows high7 understands the repair; no membership fact is active yet. Closure requires it.
+<!-- hyra:end-body -->

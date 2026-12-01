@@ -1,0 +1,7 @@
+# Research note — NOT A FACT
+
+[Back to knowledge](../../KNOWLEDGE.md#entry-3ca17bfc9c8b41b3)
+
+<!-- hyra:body -->
+Line-by-line audit notes. F048: current proof still fixes the exact V071/V072 rejected inferences; its constants depend only on Lambda,theta; the fixed-delta limit would leave O(delta^2), while the stated power regime requires delta=A^{-r}, r<1/2. F049: $L_\delta=\int_\delta^{\pi-\delta}ds/\sin s=-2\log\tan(\delta/2)$; the service receipt V074 also states the same checks. F050: the AC crossing argument can be phrased as integrating $\dot y_+/\sin y$ on $y\in(s_0,\pi-s_1)$ and $\dot x_+/\sin x$ on $x\in(w_1,\pi-w_0)$; no monotonicity/no-return assumption is hidden. At upward crossings the denominator is positive and the derivative ratio is $\le1$, so the duration dominates the logarithmic measure even with backtracking. F051: the lower proof's conditional dichotomy is valid; if $S>\Phi+\sqrt\epsilon$, the desired lower estimate follows from $\Phi=\mathcal F(\delta)+\log(A/D)+O(\sqrt\epsilon)$, while otherwise the product bound and $G$-variation force the diagonal crossing no higher than $a+C\epsilon$. At fixed $\delta$, K+$\delta_0$ are essential for $\kappa>0$ and $X_0<\delta/16$; this proof must not be extrapolated to $\delta\downarrow0$. Lifecycle comparison is the reason no supersession was filed: older facts have hypotheses/conclusions not wholly contained in the newer ones, and optional lifecycle cleanup is left to main/service. No computation was run.
+<!-- hyra:end-body -->

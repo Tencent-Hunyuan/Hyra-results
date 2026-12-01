@@ -1,0 +1,7 @@
+# Research note — NOT A FACT
+
+[Back to knowledge](../../KNOWLEDGE.md#entry-9fdf987da4c1d199)
+
+<!-- hyra:body -->
+Motivation. F059 gives the isolated pure signed-XX part: combine occurrence signs into integers $J_{uv}$, set $\mu=0$ and choose positive cross-rail coefficients whose rail signs encode $J_{uv}$; the output has only positive physical $ZZ$ repetitions $K^2/2$ per logical pair plus cross copies, and F059 supplies a full-Hilbert affine inequality with $\alpha=1$, $\beta=-K^2n/2$. Thus no standalone isolated-XX fact is submitted here. The conjectured card is deliberately weaker than norm-bound-only exact pinning against arbitrary Hermitian or arbitrary diagonal external operators (a scope owned by high7/high8 and constrained by F062 for exact $+ZZ$ pins), but stronger than F059. It is sufficient for C009: for an input list $\mathcal L$ of $K_0=-XX+2ZZ$, use the same support as $\mathcal L_X$, build $G_0$, and append two copies of each source pair $S$ times, giving the external $Y=2\sum_{(p,q)\in\mathcal L}Z_pZ_q$. Then the displayed inequality is exactly C009 with $\alpha=S$, $\eta\le Sg/8$, and thresholds $\beta+Sa+\eta$, $\beta+Sb-\eta$; the output gap is at least $3Sg/4$, and $S\ge1$ makes the C009 inverse-scale bound trivial. Polynomial output length follows from $S\le P_{\rm up}(N)$ and $R\le P_Y(N)$. The card asks only for the positive $ZZ$-ports actually needed by $K_0$; sharing the same pair list is not used by the pin construction beyond its $-XX$ support.
+<!-- hyra:end-body -->

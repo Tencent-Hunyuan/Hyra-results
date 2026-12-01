@@ -1,0 +1,7 @@
+# Research note — NOT A FACT
+
+[Back to knowledge](../../KNOWLEDGE.md#entry-54877108afab0dbc)
+
+<!-- hyra:body -->
+Planned lemma hypotheses: real analytic exact area-preserving local diffeomorphism of the plane with elliptic fixed point; angular nonresonance lambda^m != 1 for m>=1; first Birkhoff twist tau !=0 defined in symplectic complex coordinates from the quadratic normalizer and resonant cubic coefficient. No Diophantine condition on arg(lambda)/(2 pi) is required. Planned conclusion: invariant C^2 Jordan domains accumulating at the fixed point, T-invariant including interiors, and after division by radii their boundaries converge C^2 to a fixed ellipse; hence the domains are strictly convex for all sufficiently large indices. The proof uses finite symplectic Birkhoff normalization to sufficiently high order N, then the exact-symplectic annulus KAM theorem with large-measure clause. External theorem statement: for ell>4, exact symplectic C^ell f=f0+epsilon f1 on a fixed annulus, f0(I,psi)=(I,psi+A(I)), |A'|>=M, C^ell norm of f1 <=1, and epsilon^{1/2}M^{-1} sufficiently small, there are C^{ell-3} invariant graphs I=I_omega+u_omega with C^{ell-3} norm of u bounded by C epsilon^{1/2}, whose union covers all but O(M^{-1}epsilon^{1/2}) of the annulus. Choosing ell=6 gives C^3 graphs and hence C^2 boundedness. Applies to strips [J_n,J_n+J_n^{3/2}]. The invariant graph may correspond to an unknown I_omega in [0,1], but the scaled height is small relative to J_n, so normalized radial shape still tends to 1.
+<!-- hyra:end-body -->

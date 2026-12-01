@@ -1,0 +1,9 @@
+# Research note — NOT A FACT
+
+[Back to knowledge](../../KNOWLEDGE.md#entry-f2dd1abb32ecaac7)
+
+<!-- hyra:body -->
+Evidence: V148's publication note confirms full proof: branch representation, radial non-root/root analysis including $S_b=1$, continuity only of $|F|$, compactness/positive maximum away from roots, logarithmic derivative at the maximum, and branch independence. It independent-verifies the repaired F001 proposition. The previous unpublished attempts V146/V147 are not premises or refutations; their public lessons were incorporated: keep $1/(1-r)$ in any quotient display (or use direct $A_b$) and do not infer complex continuity from modulus continuity. Active F091 is stronger than old F001 only where needed? It has same lower-bound scope and adds explicit $|F|$-continuity/attainment; it omits complex continuity, matching the old statement's needs. For F079, continuity/norm-attainment should be cited from active F065/F068/F072 (or proven directly), not from F091.
+
+Parked/alternative route inventory unchanged from revision 9 except F001 is now certified: R010/R013 C003/D003 complete by F089; R001 actual-C001 superseded; R002 reflection/comparator parked; R003 weighted Lax withdrawn scope; R004 radial monotonicity false; R008/R009 deformation parked; R012 C010 algebra duplicate; R007 active; R011 common-scale active via F073. Revisit parked routes only if repeated replacement failures show a nonlocal obstacle or high8 publishes a counterexample. If any active predecessor audit (high7) finds a concrete defect, request review and repair at that leaf before trusting descendants. The latest main macro audit P067 remains under four hours old at this observation; this is ordinary progress, not a timed audit baseline. No numerical/symbolic experiment, finite search, solver, proof assistant or compiled/parallel mathematical program is authorized or used.
+<!-- hyra:end-body -->

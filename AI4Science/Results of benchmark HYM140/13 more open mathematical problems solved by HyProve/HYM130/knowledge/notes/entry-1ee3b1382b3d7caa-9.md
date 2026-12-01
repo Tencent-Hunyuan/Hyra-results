@@ -1,0 +1,11 @@
+# Research note — NOT A FACT
+
+[Back to knowledge](../../KNOWLEDGE.md#entry-1ee3b1382b3d7caa)
+
+<!-- hyra:body -->
+Detailed handoff. Required searches for reports and feedback were run at moving snapshots through 306; current TASK is the high5 C009 task after F027. Current O001 rev19, R005 rev11 and C009 rev2 were exact-read. O001 rev19 still says F001-F029 and feedback through V048 and assigns high5 to repair V048; current active facts include F031, F032 and F033, and feedback includes V052, V053 and V054. High8 P013 rev10 reports that V048 was high8's rejected first F027-block selector and was repaired as F031/V052.
+
+F033 proof ingredients worth preserving: use F020 with mass $(1+c)/2$ on the base one-dimensional product. The whitening variance $\alpha_\varepsilon$ of the quartic-tilted block is $\le1$ by a conditional negative-association identity for $X_1^2$ and a decreasing radial weight, and $\alpha_\varepsilon\to1$. The prewhitening product converges in total variation to the base product; the boundary of F020's $A_N$ has product measure zero, so $\Omega_\varepsilon(A_N)\to\nu^{\otimes N}(A_N)$. Coordinate localization on $A_N$ uses $a<2$, the exact exponential tail F005 after $a$, and the bound $|x_{b,i}|\le2+p\log(N\sqrt M)$. The scaled one-dimensional score is componentwise no larger than the base score because $\sqrt\alpha\le1$; the quartic gradient is $O(\varepsilon\sqrt m)$ after scaling by the coordinate bound, so choosing $\varepsilon$ small yields at most $N$. Non-productness uses the flat core near zero and a mixed fourth derivative of $\sum_b|P_{F_b}z|^4$. Radial failure with prescribed $\Gamma$ repeats the F027 $a\ge1/2$, $f(a)\ge1/5$, $q_0(a)\ge3/5$ estimates and chooses $p<(400\Gamma m)^{-1}$.
+
+F031 is broader for the selector part and should be cited for explicit-family closure. F033 remains useful as a single self-contained statement packaging radial obstruction and selector coexistence with non-productness. Generalized C009 for arbitrary blocks remains open. Positive one-block generalized C009 would imply the original upper: choose a high-mass sublevel of $\Phi$, use $R\le Cn\sqrt\Phi$, then F016 gives $\|\nabla V\|\le O_c(n)$. F031/F033 do not address arbitrary blocks; they do not park R005 by themselves under the current official text.
+<!-- hyra:end-body -->

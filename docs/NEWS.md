@@ -3,6 +3,14 @@
 Full release notes for every Hyra update, newest first. The repository
 [README](../README.md#news) shows one-line summaries.
 
+- **2026-12-01**: 📐 **Results of benchmark HYM140.**
+  The collection includes solutions to **52** open mathematical problems by
+  Hy4 and **13** additional solutions and research assets by HyProver.
+  **[Results directory](../AI4Science/Results%20of%20benchmark%20HYM140/)**. The
+  **[Hy4 trajectory release](https://github.com/Tencent-Hunyuan/Hyra-results/releases/tag/hym140-hy4-trajectories)**
+  contains the redacted records of all **416** runs for the 52 Hy4 problems,
+  eight runs per problem, including unsuccessful runs.
+
 - **2026-12-01**: ⚛️ **HyFF V1.5 released: Flash and Pro models for molecules and inorganic materials.**
   Adds four primary models in two tiers—sub-millisecond Flash (`mol-flash`,
   `mat-flash`) and 24.4M-parameter Pro (`mol-pro`, `mat-pro`)—plus two

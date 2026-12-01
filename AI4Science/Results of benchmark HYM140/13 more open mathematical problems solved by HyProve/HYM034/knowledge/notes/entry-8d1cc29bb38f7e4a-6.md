@@ -1,0 +1,7 @@
+# Research note — NOT A FACT
+
+[Back to knowledge](../../KNOWLEDGE.md#entry-8d1cc29bb38f7e4a)
+
+<!-- hyra:body -->
+Route inventory after final receipt sweep. R003 active primary; R004 parked; R005 active decisive with high/high3/high4/high5/high7 on disjoint KAM interfaces; R006 completed; R007 active positive restricted after F016/E007; R008 active KAM-free with L009 caution; R009 completed conditionally by F015/F018/F019; R010 newly active elementary boundary/mixed two-source. Allocation: high extension/cutoff using L010/P043; high2 common-interior positivity/membership; high3 fixed-frequency theorem integration; high4 Birkhoff normal-form estimates; high5 V023 extended-target rescaling; high6 KAM-free shears; high7 graph-to-oval; high8 R010 boundary/mixed. high8's prior L007 branch closed as E008. Revisit R005 suballocation if high/high4 facts publish; revisit R010 if high8 finds obstruction; revisit R008 if high6 finds explicit nonseparately integrable/finitary shear. Anti-routes: F016 is one-source; F018/F019 conditional; same-side boundary bodies are determined by one source; common-interior uniqueness would not settle exterior/arbitrary target; failed proof candidates are not refutations; L010 is literature lead, not fact until applied and verified. Once an oval fact exists, fix problem exponent $\alpha$, apply that fact, then F019 with desired $n,p_1,p_2$, preserving the a.e. convention; that is the final bridge the controller will revalidate.
+<!-- hyra:end-body -->

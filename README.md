@@ -25,6 +25,7 @@ report.
 
 ## News
 
+- **2026-12-01** · [Results of benchmark HYM140](AI4Science/Results%20of%20benchmark%20HYM140/) brings together 52 Hy4 solutions and 13 additional solutions and research assets by HyProver. The [Hy4 trajectory release](https://github.com/Tencent-Hunyuan/Hyra-results/releases/tag/hym140-hy4-trajectories) includes all 416 runs.
 - **2026-12-01** · [HyFF V1.5](AI4Science/hyff/): Flash and Pro force fields for molecules and inorganic materials. Mol-Pro-V1.5 reaches a force MAE of 4.57 meV/Å at 15.5× the speed of DPA4-Pro. On [Matbench Discovery](https://arxiv.org/abs/2308.14920), Mat-Pro-V1.5 matches the top published model (CPS 0.938, self-evaluated) at 76× its MD speed.
 - **2026-11-26** · [HyProver](AI4Science/hyprover/): an agent workflow for pure mathematics.
 - **2026-11-20** · [HyEEG](AI4Science/hyeeg/): montage-agnostic EEG foundation models. Its three scales take the top three places on six frozen-probe benchmarks.
@@ -52,6 +53,7 @@ New theorems and improved bounds on open problems, each with a manuscript.
 | Sum–difference exponent, `\|A+A\|` vs `\|A−A\|` | open | **settled**: supremum exactly 2, never attained | [proof](https://github.com/linhaowei1/sum-diff-proof) · [arXiv](https://arxiv.org/abs/2607.27199) |
 | Petty's equilateral-set conjecture | settled up to dim 4 (Makeev, 2005) | **settled in dim 5** | [paper](AI4Science/petty_dimension_five/) |
 | Yau's circle-action conjecture (unrestricted form) | open | **counterexample** in dim 7 | [paper](AI4Science/yau_circle_action_conjecture/) |
+| Results of benchmark HYM140 | 65 open problems | **52** solutions by Hy4 and **13** additional solutions and research assets by HyProver | [results](AI4Science/Results%20of%20benchmark%20HYM140/) · [Hy4 trajectories](https://github.com/Tencent-Hunyuan/Hyra-results/releases/tag/hym140-hy4-trajectories) |
 | Beurling–Ahlfors transform, uniform `Lᵖ` coefficient ↓ | 1.575 (Bañuelos–Janakiraman, 2008) | **1.523958** | [paper](AI4Science/beurling_ahlfors_bellman/) |
 | Partial Hadamard matrices, critical counting exponent ↓ | 3 (Davis, 2026) | **2** | [paper](AI4Science/partial_hadamard_counting/) |
 | Commutators close to the identity, `O(logᵏ(1/ε))` ↓ | k = 4 (Bilich, refining Tao's k = 5) | **k = 3** | [paper](AI4Science/commutator_log_cubed/) |

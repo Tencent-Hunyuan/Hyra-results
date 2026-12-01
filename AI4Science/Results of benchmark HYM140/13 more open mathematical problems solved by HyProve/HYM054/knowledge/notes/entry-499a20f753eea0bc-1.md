@@ -1,0 +1,21 @@
+# Research note — NOT A FACT
+
+[Back to knowledge](../../KNOWLEDGE.md#entry-499a20f753eea0bc)
+
+<!-- hyra:body -->
+Detailed audit notes, all textual:
+
+F050. The endpoint lemma uses F021 at a simple root $a_0=1$. If other $z_j\ne1$, the Cayley roots are finite and admissible; F021 gives $2|D(1)|\le S\|F\|$. The boundary identity with $\eta=e^{2i\theta}$, $X=\tan\theta$, is algebraic; the simple-root derivative is nonzero. The proof extends to $z_j=1$ by replacing with $1+\varepsilon$ and using $A_z(e)=|V-izY|$ on the compactified real line; uniform continuity plus exponents $t_j\ge1$ passes the inequality to the limit. $M=0$ is covered by the simple-root-only argument. The dyadic lemma's unspoiled interval exists because each $\rho_j$ spoils at most four indices; the two alternatives $X>2\rho_j$ and $X<\rho_j/2$ give the stated lower bound. In the main proof the extracted subsequential limits have some $y_k\ne0$; terms with $y_k\ne0$ satisfy $A_{x_{k,n}}(X_n)/(R_n|y_{k,n}|A_\infty(X_n))\to1$ because $R_nX_n\to\infty$. The $a=1$ case chooses a near-sup finite $X_n$ for $K_n\ge1/S$, proves $R_nX_n\to\infty$, and compares $M_n/R_n$ to $H_n/R_n\to1/S$. No gap found.
+
+F051. $M$ is continuous by the compact $(\sigma,t)$ chart including $t=1$. F050 makes each $\eta<1$ sublevel bounded. The selected minimizer in such a sublevel is global because its value is below $\eta$. F044 with integer weights $Qr_k$ gives $M_0>1$, and degeneracies are excluded by F009/F016/F025. The positive $\bar p$-derivative of $H$ is established in both $\bar p\ge1$ and $0<\bar p<1,H>1$ cases. Boundary variation $p_j:0\mapsto\varepsilon$ has zero first-order effect on each fixed branch; active/inactive uniformity gives $\limsup \Delta\log M/\varepsilon\le0$, while $\Delta\log H/\varepsilon$ has positive limit, contradicting global minimality. Grouping and F044 give a noninteger exterior grouped weight. No gap found.
+
+F052. $B(X)\to L=\prod r_k^{s_k}$. Bernoulli and product expansion give $L\ge1+S(\bar r-1)$, which is $>\bar r$ when $S>1$, and $L=\bar r$ when $S=1$. Triangle gives $\bar r\ge|\bar x|$, and $\bar p>2$ gives $|\bar x|>|1-\bar x|$. No integrality or branch input is needed. No gap found.
+
+F053. The $y=1/X$ chart is valid with $y=0$ for $X=\infty$; $X=0$ maps to $y=\infty$ and has log value 0 below $\log M>0$. The derivative numerator has degree at most 8 by leading $y^9$ cancellation, is nonzero because $\Gamma\to0$ but has positive active maxima, and Rolle between active maxima plus $2m-1\le8$ gives $m\le4$. The KKT first-order condition for the finite active max is proved by separation and active-neighborhood/inactive-gap continuity. The logarithmic gradients in conjugate coordinates are correct; $\partial_{\bar p}H>0$ gives $A\ne0$; the rational equation $\Phi(t)=A$ has at most $|I|$ roots, so $L\le|I|\le m$. No gap found.
+
+F057. Compactness and boundary variation mirror F051 and are valid. For the active-branch count, $N\not\equiv0$ follows from $\Phi(y)\to1$ at $y=\infty$ and active value $M_0^{2a}>1$; printing this implication would be clearer, but it is already forced by preceding lines and is not a defect. The one-active stationarity forces $u_1=u_2$. In the two-active case the finite-max KKT relation gives positive $\lambda_1,\lambda_2$; the Vieta coefficient comparison yields $z_1+z_2-Sz_H=(1-\rho)u_2$, whose left side is purely imaginary and right side has negative real part because $\rho>1$ and $\operatorname{Re}u_2=p_2^*>0$. No gap found.
+
+F058. The corrected phrase “global, hence local” is exactly what F051 and $p_k^*>0$ provide, avoiding V098. In $L=4$, some grouped noninteger weight is some noninteger $r_j>1$, so F054 applies to the interior local minimizer. For $L=2,3$, the grouped minimum $\lambda\ge1$, the normalized weights $u_\ell=\rho_\ell/\lambda$ have common integer denominator $A_{\ell_0}$, the mean is unchanged, and $M_u=M_\rho^{1/\lambda}<H^{1/\lambda}\le H$. Low(2,3) or F044 then contradicts. No gap found.
+
+F059. Low(2,3) is exactly implied by F055 for $J=3$ and by F057 after a permutation for $J=2$: normalized two weights $(1,\tau)$ with $\tau\notin\mathbb Z$ and $\tau>1$ have $\tau=b/a$ with $2\le a<b$. Thus F058's hypothesis is certified and gives unconditional K=4. No gap found.
+<!-- hyra:end-body -->
