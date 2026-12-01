@@ -16,7 +16,7 @@ measurement notes.
 | [`nanogpt_speedrun`](nanogpt_speedrun/) | **76.435 s** mean training time; **3.28007** mean validation loss | Eight-GPU training code, Triton kernels, three-run launcher, and the aggregated result |
 | [`sol_execbench`](sol_execbench/) | **10** correctness-checked kernel submissions | Submission JSON files and a machine-readable manifest with per-kernel scores and latency |
 
-The repository-level [results table](../README.md#results) contains the
+The repository-level [results table](../docs/RESULTS.md) contains the
 corresponding prior-work comparisons and source references.
 
 ## Reproducing the results
