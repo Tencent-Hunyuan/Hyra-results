@@ -2,6 +2,9 @@
 # for maintainers who build the release assets (tools/make_release_assets.py).
 /checkpoints/
 /dist/
+# Local Matbench Discovery submission files; not part of the repository.
+/matbench_discovery_pr418/
+.pytest_cache/
 *.part
 *.corrupt
 __pycache__/

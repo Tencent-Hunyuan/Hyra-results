@@ -62,6 +62,9 @@ def edge_geometry(batch, graph):
 
 
 def lattice_translation(batch,unit_shifts,receiver,dtype):
+    if torch.is_autocast_enabled():
+        with torch.autocast(device_type=batch["cell"].device.type, enabled=False):
+            return lattice_translation(batch, unit_shifts, receiver, dtype)
     shifts=unit_shifts.to(dtype)
     if len(batch["ptr"])==2:
         # A physical MD box has one cell. Broadcasting it to millions of 3x3
@@ -295,12 +298,224 @@ class NeighborCache:
         return self.edges
 
 
+EV_A3_TO_GPA = 160.2176634
+
+
+def voigt_to_tensor(voigt):
+    """Convert ASE Voigt stress/virial ``(..., 6)`` ``[xx, yy, zz, yz, xz, xy]`` to symmetric ``(..., 3, 3)``."""
+    import numpy as np
+    if isinstance(voigt, torch.Tensor):
+        if voigt.shape[-1] != 6:
+            raise ValueError(f"Expected last dimension 6 for Voigt vector, got {tuple(voigt.shape)}")
+        xx, yy, zz, yz, xz, xy = voigt.unbind(-1)
+        row0 = torch.stack((xx, xy, xz), dim=-1)
+        row1 = torch.stack((xy, yy, yz), dim=-1)
+        row2 = torch.stack((xz, yz, zz), dim=-1)
+        return torch.stack((row0, row1, row2), dim=-2)
+    arr = np.asarray(voigt, dtype=np.float64)
+    if arr.shape[-1] != 6:
+        raise ValueError(f"Expected last dimension 6 for Voigt vector, got {arr.shape}")
+    out = np.empty(arr.shape[:-1] + (3, 3), dtype=arr.dtype)
+    out[..., 0, 0] = arr[..., 0]
+    out[..., 1, 1] = arr[..., 1]
+    out[..., 2, 2] = arr[..., 2]
+    out[..., 1, 2] = out[..., 2, 1] = arr[..., 3]
+    out[..., 0, 2] = out[..., 2, 0] = arr[..., 4]
+    out[..., 0, 1] = out[..., 1, 0] = arr[..., 5]
+    return out
+
+
+def tensor_to_voigt(tensor):
+    """Convert symmetric ``(..., 3, 3)`` stress/virial tensor to ASE Voigt ``(..., 6)`` ``[xx, yy, zz, yz, xz, xy]``."""
+    import numpy as np
+    if isinstance(tensor, torch.Tensor):
+        if tensor.shape[-2:] != (3, 3):
+            raise ValueError(f"Expected trailing (3, 3) shape, got {tuple(tensor.shape)}")
+        sym = 0.5 * (tensor + tensor.transpose(-1, -2))
+        return torch.stack(
+            (sym[..., 0, 0], sym[..., 1, 1], sym[..., 2, 2], sym[..., 1, 2], sym[..., 0, 2], sym[..., 0, 1]),
+            dim=-1,
+        )
+    arr = np.asarray(tensor, dtype=np.float64)
+    if arr.shape[-2:] != (3, 3):
+        raise ValueError(f"Expected trailing (3, 3) shape, got {arr.shape}")
+    sym = 0.5 * (arr + np.swapaxes(arr, -1, -2))
+    return np.stack(
+        (sym[..., 0, 0], sym[..., 1, 1], sym[..., 2, 2], sym[..., 1, 2], sym[..., 0, 2], sym[..., 0, 1]),
+        axis=-1,
+    )
+
+
+def _cell_volume(cell_or_volume):
+    import numpy as np
+    if isinstance(cell_or_volume, torch.Tensor):
+        if cell_or_volume.ndim >= 2 and cell_or_volume.shape[-2:] == (3, 3):
+            vol = torch.linalg.det(cell_or_volume.double()).abs()
+        else:
+            vol = cell_or_volume.double().abs()
+        if bool((vol <= 0).any()):
+            raise ValueError("Cell volume must be positive")
+        return vol
+    arr = np.asarray(cell_or_volume, dtype=np.float64)
+    vol = np.abs(np.linalg.det(arr)) if (arr.ndim >= 2 and arr.shape[-2:] == (3, 3)) else np.abs(arr)
+    if np.any(vol <= 0):
+        raise ValueError("Cell volume must be positive")
+    return vol
+
+
+def stress_to_virial(stress, cell_or_volume):
+    """Convert ASE stress ``sigma = +(1/V) dE/depsilon`` (eV/A^3) to virial ``W = -V * sigma`` (eV).
+
+    Accepts either Voigt ``(..., 6)`` or tensor ``(..., 3, 3)`` stress and a cell ``(..., 3, 3)`` or volume.
+    """
+    vol = _cell_volume(cell_or_volume)
+    if isinstance(stress, torch.Tensor):
+        v = torch.as_tensor(vol, dtype=stress.dtype, device=stress.device)
+        while v.ndim < stress.ndim:
+            v = v.unsqueeze(-1)
+        return -stress * v
+    import numpy as np
+    arr = np.asarray(stress, dtype=np.float64)
+    v = np.asarray(vol, dtype=np.float64)
+    while v.ndim < arr.ndim:
+        v = v[..., None]
+    return -arr * v
+
+
+def virial_to_stress(virial, cell_or_volume):
+    """Convert virial ``W = -dE/depsilon`` (eV) to ASE stress ``sigma = -W / V`` (eV/A^3).
+
+    Accepts either Voigt ``(..., 6)`` or tensor ``(..., 3, 3)`` virial and a cell ``(..., 3, 3)`` or volume.
+    """
+    vol = _cell_volume(cell_or_volume)
+    if isinstance(virial, torch.Tensor):
+        v = torch.as_tensor(vol, dtype=virial.dtype, device=virial.device)
+        while v.ndim < virial.ndim:
+            v = v.unsqueeze(-1)
+        return -virial / v
+    import numpy as np
+    arr = np.asarray(virial, dtype=np.float64)
+    v = np.asarray(vol, dtype=np.float64)
+    while v.ndim < arr.ndim:
+        v = v[..., None]
+    return -arr / v
+
+
+def _eval_model_energy(model, batch_inputs: dict, edges):
+    if hasattr(model, "energy"):
+        if (
+            torch.is_autocast_enabled()
+            and getattr(model, "architecture", None) == "hyff_custom_potential"
+            and getattr(type(model).energy, "__qualname__", "") == "CustomPotential.energy"
+        ):
+            inp = dict(batch_inputs)
+            if isinstance(edges, PeriodicEdges):
+                inp["edge_index"] = edges.edge_index
+                inp["shifts"] = lattice_translation(
+                    inp, edges.unit_shifts, edges.edge_index[1], inp["positions"].dtype,
+                )
+            else:
+                inp["edge_index"] = edges
+            raw_e = model(inp)
+            with torch.autocast(device_type=inp["positions"].device.type, enabled=False):
+                graph_energy = raw_e.double()
+                if getattr(model, "element_offset", None) is not None:
+                    atom_offsets = model.element_offset(inp["atomic_numbers"]).squeeze(-1).double()
+                    offset_sum = graph_energy.new_zeros(graph_energy.shape)
+                    offset_sum.index_add_(0, inp["batch"], atom_offsets)
+                    graph_energy = graph_energy + offset_sum
+                from hyff.weights import add_energy_reference
+                return add_energy_reference(model, graph_energy, inp["atomic_numbers"], inp["batch"])
+        return model.energy(batch_inputs, edges)
+
+    inp = dict(batch_inputs)
+    if isinstance(edges, PeriodicEdges):
+        inp["edge_index"] = edges.edge_index
+        inp["shifts"] = lattice_translation(
+            inp, edges.unit_shifts, edges.edge_index[1], inp["positions"].dtype,
+        )
+        inp["edge_valid"] = (
+            (edges.edge_index[0] != edges.edge_index[1]) | (edges.unit_shifts != 0).any(-1)
+        )
+    else:
+        inp["edge_index"] = edges
+        inp.pop("shifts", None)
+    graph_energy = model(inp)
+    from hyff.weights import add_energy_reference
+    return add_energy_reference(model, graph_energy, inp["atomic_numbers"], inp["batch"])
+
+
 def energy_forces(model, batch: dict, edges=None, create_graph: bool = False):
     positions = batch["positions"]
     if not positions.requires_grad:
         positions = positions.detach().requires_grad_(True)
     inputs = {**batch, "positions": positions}
     with torch.enable_grad():
-        energy = model.energy(inputs, edges)
-        force = -torch.autograd.grad(energy.sum(), positions, create_graph=create_graph)[0]
+        energy = _eval_model_energy(model, inputs, edges)
+        grad = torch.autograd.grad(energy.sum(), positions, create_graph=create_graph, allow_unused=True)[0]
+        force = -grad if grad is not None else torch.zeros_like(positions)
     return energy, force
+
+
+def energy_forces_stress(
+    model, batch: dict, edges=None, create_graph: bool = False, *, return_tensor_stress: bool = False,
+):
+    """Conservative energy (eV), forces (eV/A), and stress (eV/A^3) via symmetric strain autograd.
+
+    Convention: ``sigma = +(1/V) dE/depsilon`` (ASE / ``calculate_numerical_stress`` convention,
+    virial ``W = -V * sigma``). By default returns ASE Voigt stress of shape ``(n_graphs, 6)``
+    ordered ``[xx, yy, zz, yz, xz, xy]``; set ``return_tensor_stress=True`` for full symmetric
+    ``(n_graphs, 3, 3)`` stress tensors (TorchSim convention). Non-periodic batches return
+    ``stress = None`` (or zero ``(n_graphs, 3, 3)`` when ``return_tensor_stress=True``).
+    Mixed batches mask non-periodic graphs to zero stress.
+    """
+    n_graphs = len(batch["ptr"]) - 1
+    periodic = "cell" in batch and "pbc" in batch and bool(batch["pbc"].any())
+    if edges is None:
+        edges = radius_edges(batch, float(model.cutoff))
+
+    if not periodic:
+        positions = batch["positions"]
+        if not positions.requires_grad:
+            positions = positions.detach().requires_grad_(True)
+        inputs = {**batch, "positions": positions}
+        with torch.enable_grad():
+            energy = _eval_model_energy(model, inputs, edges)
+            grad_pos = torch.autograd.grad(
+                energy.sum(), positions, create_graph=create_graph, allow_unused=True,
+            )[0]
+        forces = -grad_pos if grad_pos is not None else torch.zeros_like(positions)
+        if return_tensor_stress:
+            return energy, forces, positions.new_zeros((n_graphs, 3, 3))
+        return energy, forces, None
+
+    positions = batch["positions"]
+    if not positions.requires_grad:
+        positions = positions.detach().requires_grad_(True)
+    base_cell = batch["cell"].detach()
+    strain = torch.zeros_like(base_cell, requires_grad=True)
+    dev_type = positions.device.type
+    graph_periodic = batch["pbc"].any(dim=-1)
+    with torch.enable_grad():
+        with torch.autocast(device_type=dev_type, enabled=False):
+            sym_strain = 0.5 * (strain + strain.transpose(-1, -2))
+            strained_pos = positions + torch.einsum("ni,nij->nj", positions, sym_strain[batch["batch"]])
+            strained_cell = base_cell + torch.matmul(base_cell, sym_strain)
+        strained_batch = {**batch, "positions": strained_pos, "cell": strained_cell}
+        energy = _eval_model_energy(model, strained_batch, edges)
+        grad_pos, grad_strain = torch.autograd.grad(
+            energy.sum(), (positions, strain), create_graph=create_graph, allow_unused=True,
+        )
+        with torch.autocast(device_type=dev_type, enabled=False):
+            forces = -grad_pos if grad_pos is not None else torch.zeros_like(positions)
+            dE_deps = grad_strain if grad_strain is not None else torch.zeros_like(strain)
+            dE_deps = 0.5 * (dE_deps + dE_deps.transpose(-1, -2))
+            volume = torch.linalg.det(base_cell.double()).abs().clamp_min(1e-12)
+            stress_3x3 = dE_deps / volume.to(dE_deps.dtype)[:, None, None]
+            if not bool(graph_periodic.all()):
+                stress_3x3 = stress_3x3 * graph_periodic.to(stress_3x3.dtype)[:, None, None]
+            if return_tensor_stress:
+                stress = stress_3x3
+            else:
+                stress = tensor_to_voigt(stress_3x3)
+    return energy, forces, stress

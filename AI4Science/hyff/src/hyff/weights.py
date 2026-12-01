@@ -62,6 +62,47 @@ def config_path(weights):
     return path.with_suffix('.json')
 
 
+def parse_energy_reference(raw, max_z=118):
+    """Parse an optional ``energy_reference`` mapping ({Z: e0_eV}) into a float64 array indexed by Z."""
+    import math
+    import numpy as np
+    if not isinstance(raw, dict):
+        raise ValueError('energy_reference must be a mapping from atomic number to eV')
+    entries = {}
+    top = int(max_z)
+    for key, value in raw.items():
+        if isinstance(key, bool):
+            raise ValueError('energy_reference keys must be atomic numbers')
+        z = int(key) if isinstance(key, int) or (isinstance(key, str) and key.isascii() and key.isdecimal()) else None
+        if z is None or z < 0:
+            raise ValueError(f'Invalid energy_reference atomic number {key!r}')
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)):
+            raise ValueError(f'energy_reference[{key!r}] must be a finite number')
+        entries[z] = float(value)
+        if z > top:
+            top = z
+    table = np.zeros(top + 1, dtype=np.float64)
+    for z, val in entries.items():
+        table[z] = val
+    return table
+
+
+def add_energy_reference(model, graph_energy, atomic_numbers, batch_idx):
+    """Add per-element reference energies e0[Z] in FP64 if attached to ``model``."""
+    import torch
+    ref = getattr(model, '_energy_reference_f64', None)
+    if ref is None:
+        return graph_energy
+    if ref.device != atomic_numbers.device or ref.dtype != torch.float64:
+        ref = ref.to(device=atomic_numbers.device, dtype=torch.float64)
+        model._energy_reference_f64 = ref
+    atom_e0 = ref.index_select(0, atomic_numbers)
+    out = graph_energy.double()
+    if out.numel() == 1:
+        return out + atom_e0.sum().reshape(1)
+    return out.index_add(0, batch_idx, atom_e0)
+
+
 def read_config(weights):
     # The requested spelling selects the architecture sidecar, even when the
     # weight file is a symlink. Never fall back to a target-side architecture.
@@ -70,15 +111,17 @@ def read_config(weights):
     if not path.is_file():
         raise FileNotFoundError(path)
     config = json.loads(config_path(selected).read_text())
-    allowed = {'format', 'model_id', 'model_config', 'numerical_execution', 'weights_sha256'}
+    allowed = {'format', 'model_id', 'model_config', 'numerical_execution', 'energy_reference', 'weights_sha256'}
     if not isinstance(config, dict) or set(config) - allowed:
         raise ValueError('Expected a HyFF architecture JSON with only the keys format, model_id, '
-                         'model_config, numerical_execution and weights_sha256')
+                         'model_config, numerical_execution, energy_reference and weights_sha256')
     from hyff.models.factory import FORMAT, LEGACY_FORMATS
     if config.get('format') not in (FORMAT,) + LEGACY_FORMATS:
         raise ValueError(f'Unsupported weights format; expected {FORMAT}')
     if not isinstance(config.get('model_id'), str) or not isinstance(config.get('model_config'), dict):
         raise ValueError('model_id and model_config are required')
+    if 'energy_reference' in config and config['energy_reference'] is not None:
+        parse_energy_reference(config['energy_reference'])
     expected = config.get('weights_sha256')
     if expected and sha256(path) != expected:
         raise ValueError('Weight file SHA256 differs from architecture JSON')
@@ -168,10 +211,11 @@ def checkpoint_bytes(weights):
 
 
 def _model_spec(config):
-    return {key: value for key, value in config.items() if key != 'weights_sha256'}
+    return {key: value for key, value in config.items() if key not in ('weights_sha256', 'energy_reference')}
 
 
 def load_model(weights, device='cpu'):
+    import torch
     from hyff.models.factory import build_model
     path, config = read_config(weights)
     model = build_model(_model_spec(config))
@@ -183,7 +227,16 @@ def load_model(weights, device='cpu'):
         if value.shape != live[name].shape or value.dtype != live[name].dtype:
             raise ValueError(f'Tensor shape/dtype differs for {name}; weights are never cast')
     model.load_state_dict(state, strict=True)
-    return model.eval().requires_grad_(False).to(device), config
+    model = model.eval().requires_grad_(False).to(device)
+    if config.get('energy_reference') is not None:
+        max_z = int(getattr(model, 'max_z', 118))
+        eref = parse_energy_reference(config['energy_reference'], max_z=max_z)
+        model.energy_reference = eref
+        model._energy_reference_f64 = torch.as_tensor(eref, dtype=torch.float64, device=device)
+    else:
+        model.energy_reference = None
+        model._energy_reference_f64 = None
+    return model, config
 
 
 def read_adapter_export(weights):
@@ -198,8 +251,10 @@ def read_adapter_export(weights):
                 model_factory=factory, model_config=config['model_config'],
                 model_state=model.state_dict(),
                 numerical_execution=getattr(model, 'numerical_execution', None),
+                energy_reference=getattr(model, 'energy_reference', None),
                 selection_kind='standalone_weights_only')
 
 
-__all__ = ['INDEX_SUFFIX', 'checkpoint_bytes', 'checkpoint_files', 'config_path', 'entry_path', 'is_index',
-           'load_model', 'read_config', 'read_shard_index', 'read_weights', 'sha256', 'shard_paths']
+__all__ = ['INDEX_SUFFIX', 'add_energy_reference', 'checkpoint_bytes', 'checkpoint_files', 'config_path',
+           'entry_path', 'is_index', 'load_model', 'parse_energy_reference', 'read_config', 'read_shard_index',
+           'read_weights', 'sha256', 'shard_paths']

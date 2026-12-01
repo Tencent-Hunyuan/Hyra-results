@@ -24,7 +24,7 @@ automatically.
 
 The largo engine captures the force evaluation in CUDA graphs with tf32x3 products, fp64 LayerNorm
 statistics, an edge buffer reserve of 1.05, the automatic long-range route, the automatic capacity
-policy and shared expert storage. These are the fastest validated settings (125 ms/step on 2,586
+policy and shared expert storage. These are the fastest validated settings (123 ms/step on 2,586
 atoms on one H20). Kernels are compiled at startup, which takes a few minutes; IEEE fp32 matrix
 products and Triton kernels without floating-point contraction are set for the whole process.
 

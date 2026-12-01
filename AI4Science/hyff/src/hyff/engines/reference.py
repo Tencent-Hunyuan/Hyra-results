@@ -190,16 +190,28 @@ def _prepare_energy(self, static_batch, static_edges):
     return evaluate
 
 
+def _prepare_energy_v15(self, static_batch, static_edges):
+    """ForceEngine hook for v1.5 FastPotential / FlagshipPotential."""
+    completed = complete_state_batch(self, static_batch)
+
+    def evaluate(positions):
+        return self.energy({**completed, 'positions': positions}, static_edges)
+    return evaluate
+
+
 def bind_global_state(model, n_atoms, total_charge=0., multiplicity=1):
     """Fix Q, M and N for graph-captured execution; the batch-field path stays available."""
     features = state_features(n_atoms, total_charge, multiplicity)
     context = dict(n_atoms=int(n_atoms), total_charge=float(total_charge), multiplicity=int(multiplicity),
                    state_features=features)
     model._engine_global_context = context
-    if not hasattr(model, '_original_initial_scalar'):
-        model._original_initial_scalar = model.initial_scalar
-    model.initial_scalar = MethodType(_initial_scalar, model)
-    model.prepare_energy = MethodType(_prepare_energy, model)
+    if hasattr(model, 'initial_scalar'):
+        if not hasattr(model, '_original_initial_scalar'):
+            model._original_initial_scalar = model.initial_scalar
+        model.initial_scalar = MethodType(_initial_scalar, model)
+        model.prepare_energy = MethodType(_prepare_energy, model)
+    else:
+        model.prepare_energy = MethodType(_prepare_energy_v15, model)
     return context
 
 

@@ -16,15 +16,26 @@ from pathlib import Path
 
 from hyff.weights import config_path, entry_path, is_index, read_config, sha256
 
-MODELS = ('presto', 'vivace', 'moderato', 'andante', 'largo')
-# Earlier internal names, accepted silently.
-MODEL_ALIASES = {'fast2': 'presto', 'medium': 'vivace', 'large': 'moderato', 'xl': 'andante', 'main24': 'largo'}
+GEN1_MODELS = ('presto', 'vivace', 'moderato', 'andante', 'largo')
+V15_MODELS = ('mat-flash', 'mat-pro', 'mol-flash', 'mol-pro', 'mat-flash-omat', 'mat-pro-omat')
+MODELS = GEN1_MODELS + V15_MODELS
+# Earlier / internal names, accepted silently.
+MODEL_ALIASES = {
+    'fast2': 'presto', 'medium': 'vivace', 'large': 'moderato', 'xl': 'andante', 'main24': 'largo',
+    'om4': 'mat-flash', 'materials_fast': 'mat-flash', 'hyff-v2-mat-3m': 'mat-flash', 'mat_flash': 'mat-flash',
+    'c160': 'mat-pro', 'materials_flagship': 'mat-pro', 'hyff-v2-mat-24m': 'mat-pro', 'mat_pro': 'mat-pro',
+    'w6a': 'mol-flash', 'omol25_fast': 'mol-flash', 'hyff-v2-mol-4m': 'mol-flash', 'mol_flash': 'mol-flash',
+    'omol25': 'mol-pro', 'omol25_flagship': 'mol-pro', 'hyff-v2-mol-24m': 'mol-pro', 'mol_pro': 'mol-pro',
+    'om4-omat': 'mat-flash-omat', 'om4_omat': 'mat-flash-omat', 'mat_flash_omat': 'mat-flash-omat',
+    'c160-omat': 'mat-pro-omat', 'c160_omat': 'mat-pro-omat', 'mat_pro_omat': 'mat-pro-omat',
+}
 
 NATIVE_ENGINES = ('presto', 'vivace', 'moderato')
 CAPTURE_ENGINES = ('andante', 'largo')
+V15_ENGINES = ('v15_flash', 'v15_pro')
 REFERENCE_ENGINES = ('reference', 'reference_cuda_graph')
-ENGINES = NATIVE_ENGINES + CAPTURE_ENGINES + REFERENCE_ENGINES
-PRECISIONS = ('fp32', 'tf32x3')
+ENGINES = NATIVE_ENGINES + CAPTURE_ENGINES + V15_ENGINES + REFERENCE_ENGINES
+PRECISIONS = ('fp32', 'tf32x3', 'fp16')
 STATISTICS = ('fp64', 'fp32')
 LONG_RANGE = ('native', 'dense', 'tree', 'auto', 'spme')
 CAPACITY_POLICIES = ('native', 'partial', 'tiled', 'auto')
@@ -38,13 +49,35 @@ DEFAULT_OPTIONS = {
                     capacity_policy='auto'),
     'largo': dict(engine='largo', precision='tf32x3', statistics='fp64', edge_reserve=1.05, long_range='auto',
                   capacity_policy='auto'),
+    'mat-flash': dict(engine='v15_flash', precision='tf32x3', statistics='fp64'),
+    'mat-pro': dict(engine='v15_pro', precision='fp16', statistics='fp64'),
+    'mol-flash': dict(engine='v15_flash', precision='tf32x3', statistics='fp64'),
+    'mol-pro': dict(engine='v15_pro', precision='fp16', statistics='fp64'),
+    'mat-flash-omat': dict(engine='v15_flash', precision='tf32x3', statistics='fp64'),
+    'mat-pro-omat': dict(engine='v15_pro', precision='fp16', statistics='fp64'),
+}
+_ENGINE_DEFAULTS = {
+    'presto': dict(precision='tf32x3', statistics='fp32'),
+    'vivace': dict(precision='tf32x3', statistics='fp32'),
+    'moderato': dict(precision='tf32x3', statistics='fp32'),
+    'andante': dict(precision='fp32', statistics='fp64', edge_reserve=1.05, capacity_policy='auto'),
+    'largo': dict(precision='tf32x3', statistics='fp64', edge_reserve=1.05, long_range='auto',
+                  capacity_policy='auto'),
+    'v15_flash': dict(precision='tf32x3', statistics='fp64'),
+    'v15_pro': dict(precision='fp16', statistics='fp64'),
 }
 MODEL_INFO = {
-    'presto': dict(parameters='2.31 M', active_per_atom='0.05 M'),
-    'vivace': dict(parameters='6.66 M', active_per_atom='0.16 M'),
-    'moderato': dict(parameters='34.8 M', active_per_atom='0.83 M'),
-    'andante': dict(parameters='175 M', active_per_atom='5.0 M'),
-    'largo': dict(parameters='1.20 B', active_per_atom='34 M'),
+    'presto': dict(parameters='2.31 M', active_per_atom='0.05 M', domain='molecules'),
+    'vivace': dict(parameters='6.66 M', active_per_atom='0.16 M', domain='molecules'),
+    'moderato': dict(parameters='34.8 M', active_per_atom='0.83 M', domain='molecules'),
+    'andante': dict(parameters='175 M', active_per_atom='5.0 M', domain='molecules'),
+    'largo': dict(parameters='1.20 B', active_per_atom='34 M', domain='molecules'),
+    'mat-flash': dict(parameters='2.97 M', active_per_atom='0.19 M', domain='materials'),
+    'mat-pro': dict(parameters='24.4 M', active_per_atom='24.4 M', domain='materials'),
+    'mol-flash': dict(parameters='3.69 M', active_per_atom='0.19 M', domain='molecules'),
+    'mol-pro': dict(parameters='24.4 M', active_per_atom='24.4 M', domain='molecules'),
+    'mat-flash-omat': dict(parameters='2.97 M', active_per_atom='0.19 M', domain='materials (OMat24)'),
+    'mat-pro-omat': dict(parameters='24.4 M', active_per_atom='24.4 M', domain='materials (OMat24)'),
 }
 
 
@@ -176,13 +209,20 @@ class Resolved:
 def _check_options(engine, options):
     precision, statistics = options.get('precision'), options.get('statistics')
     if precision not in PRECISIONS:
-        raise ValueError('precision must be fp32 or tf32x3')
+        raise ValueError(f'precision must be one of {", ".join(PRECISIONS)}')
     if statistics not in STATISTICS:
         raise ValueError('statistics must be fp64 or fp32')
+    if engine in NATIVE_ENGINES + CAPTURE_ENGINES + REFERENCE_ENGINES:
+        if precision not in ('fp32', 'tf32x3'):
+            raise ValueError(f'The {engine} engine accepts precision fp32 or tf32x3')
     if engine == 'andante' and precision != 'fp32':
         raise ValueError('The andante engine runs in fp32')
     if engine == 'largo' and precision != 'tf32x3':
         raise ValueError('The largo engine runs with tf32x3 products')
+    if engine == 'v15_flash' and precision not in ('tf32x3', 'fp32'):
+        raise ValueError('The v15_flash engine accepts precision tf32x3 or fp32')
+    if engine == 'v15_pro' and precision not in ('fp16', 'fp32'):
+        raise ValueError('The v15_pro engine accepts precision fp16 or fp32')
     if statistics == 'fp32' and engine not in NATIVE_ENGINES:
         raise ValueError('fp32 statistics are available for presto, vivace and moderato engines only')
     if statistics == 'fp32' and engine in ('vivace', 'moderato') and precision != 'tf32x3':
@@ -247,8 +287,8 @@ def resolve(model=None, weights=None, *, engine=None, **overrides):
     if engine in REFERENCE_ENGINES:
         options = dict(precision='fp32', statistics='fp64')
     else:
-        # Accelerated engines are model specific; their defaults are the model's own.
-        options = {key: value for key, value in DEFAULT_OPTIONS[engine].items() if key != 'engine'}
+        # Accelerated engines are model/family specific; use their defaults.
+        options = dict(_ENGINE_DEFAULTS[engine])
     options.update({key: value for key, value in overrides.items() if value is not None})
     _check_options(engine, options)
     return Resolved(name=name, weights=str(path), sha256=sha256(path), engine=engine, options=options)

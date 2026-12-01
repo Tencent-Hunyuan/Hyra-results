@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "hyff"
-version = "0.3.0"
-description = "HyFF machine-learning force fields: inference, molecular dynamics and batched prediction"
+version = "1.5.0"
+description = "HyFF v1.5 machine-learning force fields for molecules and materials: inference, stress, molecular dynamics, fine-tuning and TorchSim"
 readme = "README.md"
 license = {text = "Apache-2.0"}
 authors = [{name = "Hyra team"}]
@@ -19,6 +19,7 @@ classifiers = [
 ]
 dependencies = [
     "numpy",
+    "scipy>=1.15",
     "torch>=2.7",
     "triton>=3.3",
     "safetensors>=0.4",
@@ -28,6 +29,9 @@ dependencies = [
 
 [project.optional-dependencies]
 ase = ["ase>=3.23"]
+torchsim = ["torch-sim-atomistic>=0.3"]
+lammps = ["lammps"]
+all = ["ase>=3.23", "torch-sim-atomistic>=0.3"]
 
 [project.urls]
 Source = "https://github.com/Tencent-Hunyuan/Hyra-results"

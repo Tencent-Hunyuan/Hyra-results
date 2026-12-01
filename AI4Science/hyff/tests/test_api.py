@@ -45,11 +45,16 @@ def test_cpu_water_inference(name):
 
 
 def test_names_and_silent_aliases():
-    assert hyff.MODELS == ('presto', 'vivace', 'moderato', 'andante', 'largo')
-    assert sorted(registry.MODEL_ALIASES.values()) == sorted(hyff.MODELS)
+    assert hyff.MODELS == (
+        'presto', 'vivace', 'moderato', 'andante', 'largo',
+        'mat-flash', 'mat-pro', 'mol-flash', 'mol-pro',
+        'mat-flash-omat', 'mat-pro-omat',
+    )
+    assert set(registry.MODEL_ALIASES.values()) == set(hyff.MODELS)
     for old, new in registry.MODEL_ALIASES.items():
         assert registry.model_name(old) == new
     assert registry.model_name('largo') == 'largo'
+    assert registry.model_name('mat-pro') == 'mat-pro'
     assert registry.model_name('allegro') is None
     with pytest.raises(ValueError):
         registry.engine_name('fastest')
@@ -154,7 +159,7 @@ def test_cli_models(tmp_path):
                                env=dict(env_home, PYTHONPATH=os.pathsep.join([str(ROOT / 'src'), os.environ.get('PYTHONPATH', '')]))
                                if os.environ.get('HYFF_TEST_INSTALLED') != '1' else env_home)
     assert completed.returncode == 0, completed.stderr
-    lines = {line.split()[0]: line for line in completed.stdout.splitlines()[1:6]}
+    lines = {line.split()[0]: line for line in completed.stdout.splitlines()[1:1 + len(hyff.MODELS)]}
     assert set(lines) == set(hyff.MODELS)
     assert all('downloaded on first use' in line for line in lines.values())
     assert 'GB' in lines['largo'] and 'MB' in lines['presto']

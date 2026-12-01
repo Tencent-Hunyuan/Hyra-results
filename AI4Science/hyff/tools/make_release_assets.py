@@ -43,11 +43,17 @@ REPOSITORY = 'Tencent-Hunyuan/Hyra-results'
 PREFIX = 'hyff-'
 # Release-notes table (same numbers as the README model table).
 METRICS = {
-    'presto': dict(ms_per_step='0.71', ns_per_day='121', force_mae='47.7', energy_mae='5.78'),
-    'vivace': dict(ms_per_step='1.27', ns_per_day='68', force_mae='33.5', energy_mae='4.36'),
-    'moderato': dict(ms_per_step='4.04', ns_per_day='21', force_mae='16.5', energy_mae='1.36'),
-    'andante': dict(ms_per_step='29.5', ns_per_day='2.9', force_mae='7.65', energy_mae='0.620'),
-    'largo': dict(ms_per_step='125', ns_per_day='0.69', force_mae='5.79', energy_mae='0.364'),
+    'presto': dict(ms_per_step='0.71', ns_per_day='121', primary='47.7 meV/Å', secondary='5.78 meV/atom'),
+    'vivace': dict(ms_per_step='1.27', ns_per_day='68', primary='33.5 meV/Å', secondary='4.36 meV/atom'),
+    'moderato': dict(ms_per_step='4.04', ns_per_day='21', primary='16.5 meV/Å', secondary='1.36 meV/atom'),
+    'andante': dict(ms_per_step='29.5', ns_per_day='2.9', primary='7.65 meV/Å', secondary='0.620 meV/atom'),
+    'largo': dict(ms_per_step='123', ns_per_day='0.70', primary='5.79 meV/Å', secondary='0.364 meV/atom'),
+    'mat-flash': dict(ms_per_step='0.398', ns_per_day='108.5', primary='CPS 0.7917', secondary='F1 0.843 / κ 0.514'),
+    'mat-pro': dict(ms_per_step='42.0', ns_per_day='1.03', primary='CPS 0.9376', secondary='F1 0.941 / κ 0.0800'),
+    'mol-flash': dict(ms_per_step='0.518', ns_per_day='83.4', primary='39.5 meV/Å', secondary='3.86 meV/atom'),
+    'mol-pro': dict(ms_per_step='77.0', ns_per_day='0.56', primary='4.57 meV/Å', secondary='0.357 meV/atom'),
+    'mat-flash-omat': dict(ms_per_step='0.398', ns_per_day='108.5', primary='97.05 meV/Å', secondary='20.55 meV/atom'),
+    'mat-pro-omat': dict(ms_per_step='42.0', ns_per_day='1.03', primary='46.06 meV/Å', secondary='12.26 meV/atom'),
 }
 LARGO_STEPS = 720_000
 
@@ -101,28 +107,35 @@ def release_notes(index, assets):
         info = dict(MODEL_INFO[name], **METRICS[name])
         files = [file for file in index['models'][name]['files'] if file.get('asset')]
         size = sum(file['size'] for file in files)
-        rows.append(f'| {name} | {info["parameters"]} | {info["active_per_atom"]} | {info["ms_per_step"]} | '
-                    f'{info["ns_per_day"]} | {info["force_mae"]} | {info["energy_mae"]} | {size_text(size)} | '
-                    + ', '.join(f'`{file["asset"]}`' for file in files) + ' |')
+        rows.append(f'| {name} | {info.get("domain", "molecules")} | {info["parameters"]} | {info["active_per_atom"]} | '
+                    f'{info["ms_per_step"]} | {info["ns_per_day"]} | {info["primary"]} | {info["secondary"]} | '
+                    f'{size_text(size)} | ' + ', '.join(f'`{file["asset"]}`' for file in files) + ' |')
     command = (f'cd dist/release && gh release create {release["tag"]} --repo {release["repository"]} '
                f'--title "HyFF {__version__}" --notes-file RELEASE_NOTES.md \\\n  '
                + ' \\\n  '.join(assets))
     return '\n'.join([
         f'# HyFF {__version__} model weights',
         '',
-        'Weights of the five HyFF models (package: `AI4Science/hyff` in this repository). The `hyff` package',
+        'Weights of the eleven HyFF models (`presto`–`largo` from HyFF V1, plus `mat-flash`, `mat-pro`, `mol-flash`, '
+        '`mol-pro`, and the OMat24-pretrained `mat-flash-omat` and `mat-pro-omat` from HyFF V1.5; package: '
+        '`AI4Science/hyff` in this repository). The `hyff` package',
         'downloads them into its cache on first use (`$HYFF_HOME/checkpoints`, default',
         '`~/.cache/hyff/checkpoints`); `hyff download all` fetches all of them ahead of time. Every file is',
         f'checked against the sha256 in `{assets[0]}`, which is the checkpoint index shipped with the package.',
         'To install from another location set `HYFF_MIRROR` to a URL or directory that holds these files under',
         'the same names.',
         '',
-        '| Model | Parameters | Active per atom | ms/step | ns/day | Force MAE (meV/Å) | Energy MAE (meV/atom) | Download | Assets |',
-        '|---|---:|---:|---:|---:|---:|---:|---:|---|',
+        '| Model | Domain | Parameters | Active/atom | ms/step | ns/day | Primary metric | Secondary metric | Download | Assets |',
+        '|---|---|---:|---:|---:|---:|---:|---:|---:|---|',
         *rows,
         '',
-        'Speed: 2,586-atom solvated system on one NVIDIA H20, 1 fs NVE with bond constraints, including',
-        'neighbour-list rebuilds. Accuracy: full OMol25 validation set (2,762,021 structures).',
+        'Speed on one NVIDIA H20: 2,586-atom solvated system for molecules (1 fs constrained NVE for V1, '
+        '0.5 fs unconstrained NVE for V1.5) and Si-2048 for materials (0.5 fs unconstrained NVE). Accuracy: '
+        'full OMol25 validation set (2,762,021 structures) for molecules, Matbench Discovery '
+        '(256,963 WBM crystals + 103 PhononDB materials) for `mat-flash`/`mat-pro`, and the full OMat24 '
+        'validation set (1,025,361 structures, component force MAE and energy MAE) for `mat-flash-omat`/`mat-pro-omat`, '
+        'all evaluated in FP32. The Matbench Discovery values are our own evaluation (not yet submitted to the '
+        'leaderboard; see `AI4Science/hyff/docs/matbench.md`).',
         f'largo is distributed as {len([f for f in index["models"]["largo"]["files"] if f.get("asset")]) - 1} '
         'safetensors shards plus their index (Hugging Face sharded layout); these are the EMA weights after '
         f'{LARGO_STEPS:,} optimizer steps.',
@@ -134,6 +147,11 @@ def release_notes(index, assets):
         '```bash',
         command,
         '```',
+        '',
+        'If the release already exists, attach only the files it does not hold yet '
+        f'(`gh release upload {release["tag"]} FILE ...`), replace the manifest '
+        f'(`gh release upload {release["tag"]} hyff-manifest.json --clobber`) and update the notes '
+        f'(`gh release edit {release["tag"]} --notes-file RELEASE_NOTES.md`).',
         '',
     ])
 

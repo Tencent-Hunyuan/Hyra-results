@@ -34,7 +34,21 @@ MD_KEYS = ('positions_A', 'atomic_numbers', 'velocities_A_ps', 'masses', 'box_A'
 
 
 def check_md_system(system, name='system'):
-    """Validate a prepared MD system; raises ValueError with the problem and the key concerned."""
+    """Validate a prepared MD system; raises ValueError with the problem and the key concerned.
+
+    Also accepts unconstrained MD archives that store ``velocities_A_fs`` instead of
+    ``velocities_A_ps`` (converting to Å/ps in place) and/or omit both ``constraint_pairs``
+    and ``constraint_distances_A`` (defaulting to empty unconstrained arrays).
+    """
+    if 'velocities_A_ps' not in system and 'velocities_A_fs' in system:
+        v_fs = np.asarray(system['velocities_A_fs'])
+        if v_fs.dtype.kind not in 'fiu' or not np.isfinite(v_fs).all():
+            raise ValueError(f'{name}: velocities_A_fs must be a finite (N, 3) array in A/fs')
+        system['velocities_A_ps'] = v_fs.astype(np.float64) * 1000.0
+    if ('constraint_pairs' not in system and 'constraint_distances_A' not in system
+            and all(k in system for k in ('positions_A', 'atomic_numbers', 'velocities_A_ps', 'masses', 'box_A', 'total_charge'))):
+        system['constraint_pairs'] = np.zeros((0, 2), dtype=np.int64)
+        system['constraint_distances_A'] = np.zeros((0,), dtype=np.float64)
     missing = [key for key in MD_KEYS if key not in system]
     if missing:
         hint = (' (this looks like a single-structure file; MD also needs velocities, masses, a box and '
@@ -51,8 +65,8 @@ def check_md_system(system, name='system'):
             and np.isfinite(x).all(), 'positions_A must be a finite (N, 3) array')
     n = len(x)
     require(z.shape == (n,) and z.dtype.kind in 'iu', f'atomic_numbers must be N = {n} integers')
-    bad = sorted(set(z[(z < 1) | (z > 83)].tolist()))
-    require(not bad, f'atomic_numbers outside 1-83 (H to Bi): {bad[:5]}')
+    bad = sorted(set(z[(z < 1) | (z > 118)].tolist()))
+    require(not bad, f'atomic_numbers outside 1-118: {bad[:5]}')
     v = np.asarray(system['velocities_A_ps'])
     require(v.shape == (n, 3) and v.dtype.kind in 'fiu' and np.isfinite(v).all(),
             'velocities_A_ps must be a finite (N, 3) array in A/ps')

@@ -30,7 +30,63 @@ from hyff.md.barostat import AMU_A3_G_CM3, MODES as BAROSTAT_MODES, MonteCarloBa
 from hyff.md.masses import repartition_hydrogen_mass, repartition_hydrogen_mass_inclusive
 from hyff.md.thermostat import bussi_factor
 from hyff.md.units import ACCELERATION, KB_EV_K
-from hyff.registry import NATIVE_ENGINES, resolve
+from hyff.registry import NATIVE_ENGINES, V15_ENGINES, resolve
+
+
+class _V15VerletDriver:
+    """Device-resident CUDA-graph velocity-Verlet driver for unconstrained fixed-cell v1.5 Flash/Pro MD."""
+
+    def __init__(self, adapter, stepper, mass_1d, energy0, dt, total_steps, chunk):
+        from hyff.md.device.fast_phases import VerletPhases
+        self.adapter = adapter
+        self.stepper = stepper
+        self.phases = VerletPhases(
+            adapter._inner, stepper.position, stepper.velocity, energy0, stepper.force,
+            mass_1d[:, None], float(dt), max(int(total_steps), 1), frame_every=0, chunk_size=int(chunk),
+        )
+        self.rebuild_steps = 0
+
+    def prepare(self):
+        self.phases.prepare()
+
+    def advance(self, count):
+        remaining = int(count)
+        committed_total = 0
+        while remaining > 0:
+            ledger = self.phases.advance(remaining)
+            committed = int(ledger[1])
+            committed_total += committed
+            self.rebuild_steps += int(ledger[11])
+            remaining -= committed
+            if ledger[4] or committed != (remaining + committed):
+                recover = getattr(self.adapter._inner.neighbors, 'recover_capacity', None)
+                if recover is not None and ledger[4] in (2, 4):
+                    if recover(self.phases.coordinates):
+                        self.phases.close()
+                        self.phases.prepare()
+                        continue
+                from hyff.md.checked_phases import PhaseCheckError
+                raise PhaseCheckError(
+                    f'v1.5 device Verlet stopped with ledger={ledger}',
+                    details=dict(committed_steps=int(self.phases.counter.item()), ledger=ledger,
+                                 phase='v15_verlet', flags=ledger[4]),
+                )
+        with torch.no_grad():
+            self.stepper.force.copy_(self.phases.force)
+        idx = int(self.phases.counter.item())
+        energy = self.phases.history[idx, 0].detach().clone().reshape(1)
+        return committed_total, energy, self.stepper.force
+
+    def evaluate_here(self):
+        e, f = self.adapter._inner.energy_forces(self.stepper.position)
+        with torch.no_grad():
+            self.stepper.force.copy_(f)
+        return torch.tensor([e], dtype=torch.float64, device=self.stepper.position.device)
+
+    def close(self):
+        if self.phases is not None:
+            self.phases.close()
+            self.phases = None
 
 GPU_COUNTS = (1, 2, 4, 8)
 MAX_CHUNK = 1024          # steps per device launch (CUDA conditional loop)
@@ -186,6 +242,10 @@ class MDRun:
         self.periodic_molecules = None
         self.kind = selection.engine
         self.execution_options = dict(selection.options)
+        if cfg.pressure_bar is not None and self.kind in V15_ENGINES:
+            # v1.5 compiled engines bind a fixed periodic cell; NPT volume moves use the eager CUDA path.
+            self.kind = 'reference'
+            self.execution_options = dict(precision='fp32', statistics='fp64')
         # Every remaining input check happens here, before any engine is built.
         self.masses_amu = self._masses()
         self.long_range_route = self._long_range_route(selection)
@@ -440,8 +500,8 @@ class MDRun:
                 constraints.project_velocities(position, velocity)
                 torch.cuda.empty_cache()
         self._adopt_engine(made)
-        # Eager reference engines return E/F without CUDA-graph static outputs.
-        if self.engine.backend == 'eager':
+        # Eager reference and v1.5 engines return E/F directly without Gen-1 static_energy buffers.
+        if getattr(self.engine, 'backend', 'eager') in ('eager', 'v15_flash', 'v15_pro'):
             energy0, force0 = self.engine(self.batch)
             energy0, force0 = energy0.detach().clone(), force0.detach().clone()
         else:
@@ -464,6 +524,12 @@ class MDRun:
         if self.kind in NATIVE_ENGINES:
             from hyff.md.device.matrix_phases import NativeMatrixPhases
             self.driver = NativeMatrixPhases(self.engine, self.stepper, self.batch, cell_headroom=self._cell_headroom())
+            self.driver.prepare()
+        elif (self.kind in V15_ENGINES and len(s['constraint_pairs']) == 0
+              and self.barostat is None and self.periodic_molecules is None):
+            self.driver = _V15VerletDriver(
+                self.engine, self.stepper, self.mass, energy0, cfg.timestep_fs, cfg.steps, cfg.chunk,
+            )
             self.driver.prepare()
         if self.barostat is not None:
             # Warm the move path (same cell, positions unchanged) so its first use is not timed in the run.
@@ -619,14 +685,23 @@ class MDRun:
             self.driver = None
         position = old.position.detach().clone()
         velocity = old.velocity.detach().clone()
-        self.engine.cache.reference = None
-        self.engine.graph = None
+        if hasattr(self.engine, 'cache'):
+            self.engine.cache.reference = None
+        if hasattr(self.engine, 'graph'):
+            self.engine.graph = None
         self.batch['positions'] = position.float()
         energy, force = self.engine(self.batch)
         self.stepper = CapturedRattleStep(position, velocity, force.detach(), self.mass, dt, old.constraints)
         if self.kind in NATIVE_ENGINES:
             from hyff.md.device.matrix_phases import NativeMatrixPhases
             self.driver = NativeMatrixPhases(self.engine, self.stepper, self.batch, cell_headroom=self._cell_headroom())
+            self.driver.prepare()
+        elif (self.kind in V15_ENGINES and len(self.sys['constraint_pairs']) == 0
+              and self.barostat is None and self.periodic_molecules is None):
+            remaining_steps = max(int(round((self.cfg.steps * self.cfg.timestep_fs - self.sim_fs) / dt)) + 16, 16)
+            self.driver = _V15VerletDriver(
+                self.engine, self.stepper, self.mass, energy.detach(), dt, remaining_steps, self.cfg.chunk,
+            )
             self.driver.prepare()
         self.dt = float(dt)
         self.driver_base_steps = self.steps_done
@@ -865,7 +940,7 @@ class MDRun:
         integration_ms = wall_md * 1000 / max(self.steps_done, 1)
         integration_rate = ps * 1e-3 / (wall_md / 86400) if wall_md else None
         native_rebuilds = self.retired_native_neighbor_rebuilds + getattr(self.driver, 'rebuild_steps', 0)
-        cache_rebuilds = getattr(self.engine.cache, 'rebuilds', 0)
+        cache_rebuilds = getattr(getattr(self.engine, 'cache', None), 'rebuilds', 0)
         status = ('complete' if final and self.sim_fs >= cfg.steps * cfg.timestep_fs - 1e-6
                   else ('stopped' if final else 'running'))
         if self.result.get('status') == 'failed':

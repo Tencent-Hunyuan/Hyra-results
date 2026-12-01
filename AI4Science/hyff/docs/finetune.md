@@ -1,18 +1,27 @@
 # Fine-tuning
 
-Fine-tuning starts from released (or earlier fine-tuned) weights, trains on your reference energies and
-forces, and exports weights that run like the released ones: `hyff.load`, `hyff.create_engine`,
-`hyff.Simulation`, `hyff predict` and the ASE calculator use them on the model's fast engines.
+Fine-tuning starts from released (or earlier fine-tuned) weights of any HyFF model
+(`presto`–`largo`, `mat-flash`, `mat-pro`, `mol-flash`, `mol-pro`, `mat-flash-omat`,
+`mat-pro-omat`), trains on reference energies,
+forces and optional stresses/virials, and exports standalone weights that reload into `hyff.load`,
+`hyff.create_engine`, `hyff.Simulation`, `hyff.predict_batch`, `HyFFCalculator`,
+`HyFFTorchSimModel` and `HyFFLAMMPSDriver`.
 
 ```python
 import hyff
 
-summary = hyff.finetune("presto", train="train.extxyz", output="ft/", epochs=20)
+summary = hyff.finetune(
+    "mat-flash",
+    train="crystals.extxyz",
+    output="ft/",
+    epochs=20,
+    stress_weight=10.0,     # optional joint stress/virial loss
+)
 model = hyff.load(weights=summary["best"])
 ```
 
 ```bash
-hyff finetune --model presto --train train.extxyz --output ft/ --epochs 20
+hyff finetune --model mat-pro --train crystals.extxyz --output ft/ --epochs 20 --stress-weight 10
 hyff md --weights ft/best --system system.npz --output run/
 ```
 
@@ -33,39 +42,50 @@ fine-tunes presto and loads the result in the ASE calculator.
 | Key | Shape | Meaning |
 |---|---|---|
 | `positions` | (ΣN, 3) | positions of all structures, concatenated, Å |
-| `numbers` | (ΣN,) | atomic numbers 1–83 |
+| `numbers` | (ΣN,) | atomic numbers (1–83 for `presto`–`largo`, 1–94 for `mat-*`, up to 118 for `mol-*`) |
 | `offsets` | (M+1,) | structure boundaries |
 | `energies` | (M,) | energies, eV |
 | `forces` | (ΣN, 3) | forces, eV/Å |
 | `total_charge`, `multiplicity` | (M,), optional | defaults 0 and 1 |
-| `cells` | (M, 3, 3), optional | periodic cells (rows are lattice vectors); makes every structure periodic |
+| `cells` | (M, 3, 3), optional | periodic cells (rows are lattice vectors); makes structures periodic |
+| `stresses` | (M, 6) or (M, 3, 3), optional | ASE stress $\sigma = +(1/V)\partial E/\partial \varepsilon$ in eV/Å³ |
+| `virials` | (M, 6) or (M, 3, 3), optional | virial $W = -V\sigma$ in eV (automatically converted via `-W / V`) |
+| `has_stress` | (M,) bool, optional | mask selecting structures with reference stress/virial |
+
+For extended XYZ / ASE files, stress is read automatically from `results["stress"]`,
+`atoms.info["stress"]`, or `atoms.info["virial"]`, or explicitly via `--stress-key` / `--virial-key`.
 
 Energies may use any consistent reference, for example absolute total energies of another
 electronic-structure method: before training, the per-element energy offsets of the model are refitted by
-least squares on the training set, and the shifts are printed with the training energy error before and
+least squares on the training set (accounting for any fixed `energy_reference` in V1.5 `weights.json`,
+which is preserved on export), and the shifts are printed with the training energy error before and
 after (`--no-refit-element-energies` keeps the offsets). Validation structures come from `--valid` or,
 by default, a random 5% of the training set (`--valid-fraction`).
 
 ## Training
 
-The plain PyTorch model is trained with forces in the loss (double backpropagation):
-`energy_weight × mean((ΔE/N)²) + force_weight × mean(ΔF²)`, with energies per atom in eV and force
-components in eV/Å. The optimizer is AdamW without weight decay, with a linear warm-up over the first 5% of
+The plain PyTorch model is trained with forces (and, when `stress_weight > 0`, symmetric strain
+stress) in the loss via double backpropagation:
+`energy_weight × mean((ΔE/N)²) + force_weight × mean(ΔF²) + stress_weight × mean(Δσ²)`,
+with energies per atom in eV, force components in eV/Å, and Voigt stress components in eV/Å³.
+The optimizer is AdamW without weight decay, with a linear warm-up over the first 5% of
 the steps, cosine decay to 10% of the peak learning rate and gradient clipping at norm 10. Batches hold up to
 `--batch-atoms` atoms (default 2048); periodic and isolated structures are batched separately.
 
-After every epoch the run reports the validation energy MAE (meV/atom) and force MAE (meV/Å), writes
-`checkpoint.pt` and, when the validation loss improved, the `best/` weights.
+After every epoch the run reports the validation energy MAE (meV/atom), force MAE (meV/Å), and
+(when reference stress is present) stress MAE (GPa), writes `checkpoint.pt` and, when the validation
+loss improved, exports `best/`.
 
 | Option | Default | Meaning |
 |---|---|---|
 | `epochs` | 10 | passes over the training set |
 | `lr` | per model, see below | peak learning rate |
-| `energy_weight`, `force_weight` | 10, 1 | loss weights |
+| `energy_weight`, `force_weight`, `stress_weight` | 10, 1, 0 | loss weights (`stress_weight > 0` enables joint stress training) |
 | `batch_atoms` | 2048 | atoms per batch |
 | `freeze`, `train_only` | none | parameter name patterns (below) |
 | `refit_element_energies` | on | refit the per-element energy offsets first |
 | `ema_decay` | none | also keep an exponential moving average of the weights and export it |
+| `stress_key`, `virial_key` | none | custom `atoms.info` key for stress (eV/Å³) or virial (eV) |
 | `valid`, `valid_fraction` | none, 0.05 | validation structures |
 | `device` | cuda if available | training device (one GPU, or the CPU for small tests) |
 | `gpus` | 1 | data-parallel GPUs of this machine (below) |
@@ -73,8 +93,10 @@ After every epoch the run reports the validation energy MAE (meV/atom) and force
 
 ## Learning rate
 
-The default peak learning rate depends on the model: 3 × 10⁻⁵ for presto, 1 × 10⁻⁵ for vivace, moderato
-and andante, and 3 × 10⁻⁶ for largo. These are the largest of 10⁻⁴, 3 × 10⁻⁵, 10⁻⁵ and 3 × 10⁻⁶ that
+The default peak learning rate depends on the model: 3 × 10⁻⁵ for `presto`, `mat-flash`,
+`mat-flash-omat`, and `mol-flash`; 1 × 10⁻⁵ for `vivace`, `moderato`, `andante`, `mat-pro`,
+`mat-pro-omat`, and `mol-pro`; and 3 × 10⁻⁶
+for `largo`. These are the largest of 10⁻⁴, 3 × 10⁻⁵, 10⁻⁵ and 3 × 10⁻⁶ that
 trained stably in short test runs (6 epochs on 960 molecules and water clusters labelled by another HyFF
 model); at higher rates the validation error of the larger models rose. If the validation error rises over
 the first epochs, lower `lr`; with much data far from the training domain of the released models a higher

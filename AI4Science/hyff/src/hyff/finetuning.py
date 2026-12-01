@@ -1,22 +1,24 @@
-"""Fine-tuning of HyFF models on reference energies and forces.
+"""Fine-tuning of HyFF models (Gen-1 and v1.5 Flash/Pro) on reference energies, forces and stresses.
 
-Starts from released (or earlier fine-tuned) weights, trains the plain PyTorch model on structures with
-reference energies and forces, and exports the result in the HyFF weight format. The exported weights load
-with ``hyff.load(weights=...)`` and run on the model's fast engines, in ``hyff.Simulation`` and in the ASE
-calculator.
+Starts from released (or earlier fine-tuned) weights, trains the plain PyTorch model on structures
+with reference energies, forces and optional stresses/virials, and exports the result in the HyFF
+weight format. The exported weights load with ``hyff.load(weights=...)`` and run on the model's
+fast engines, in ``hyff.Simulation``, in ``HyFFCalculator``, and in ``HyFFTorchSimModel``.
 
     import hyff
-    result = hyff.finetune("presto", train="train.extxyz", output="ft/", epochs=20)
+    result = hyff.finetune("mat-flash", train="train.extxyz", output="ft/",
+                           epochs=20, stress_weight=10.0)
     model = hyff.load(weights=result["best"])
 
-Data: an ASE-readable file (extended XYZ, ASE database, ...) whose frames carry an energy and forces, or an
-NPZ (see ``read_structures``). Units are Angstrom, eV and eV/Angstrom. Before training, the per-element
-energy offsets are refitted by least squares so that a different electronic-structure method or energy
-reference does not start as a large energy error.
+Data: an ASE-readable file (extended XYZ, ASE database, ...) whose frames carry an energy, forces,
+and optional stress (eV/A^3, ASE Voigt or 3x3) or virial (eV, converted via ``sigma = -W / V``),
+or an NPZ (see ``read_structures``). Units are Angstrom, eV, eV/Angstrom and eV/Angstrom^3.
+Before training, per-element energy offsets are refitted by least squares so that a different
+electronic-structure method or energy reference does not start as a large energy error.
 
-``gpus=N`` trains data-parallel on N GPUs of one machine: every GPU holds the whole model, takes its share of
-the batches, and the gradients are summed so that a step equals a single-GPU step on the union of the
-batches (``batch_atoms`` is per GPU).
+``gpus=N`` trains data-parallel on N GPUs of one machine: every GPU holds the whole model, takes
+its share of the batches, and the gradients are summed so that a step equals a single-GPU step on
+the union of the batches (``batch_atoms`` is per GPU).
 """
 from __future__ import annotations
 
@@ -32,18 +34,24 @@ from pathlib import Path
 
 import numpy as np
 
-MAX_Z = 83
+from hyff.graph import EV_A3_TO_GPA, tensor_to_voigt, virial_to_stress
+
+MAX_Z = 118
 CHECKPOINT = 'checkpoint.pt'
 ALWAYS_FROZEN = ('latent_charge_energy.*',)
-# Peak learning rates: the largest of 1e-4, 3e-5, 1e-5, 3e-6 that trained stably in short test runs.
-DEFAULT_LR = dict(presto=3e-5, vivace=1e-5, moderato=1e-5, andante=1e-5, largo=3e-6)
+# Peak learning rates validated across Gen-1 and v1.5 Flash/Pro models.
+DEFAULT_LR = {
+    'presto': 3e-5, 'vivace': 1e-5, 'moderato': 1e-5, 'andante': 1e-5, 'largo': 3e-6,
+    'mat-flash': 3e-5, 'mol-flash': 3e-5, 'mat-pro': 1e-5, 'mol-pro': 1e-5,
+    'mat-flash-omat': 3e-5, 'mat-pro-omat': 1e-5,
+}
 
 
 # ----------------------------------------------------------------------------- data
 
 @dataclass
 class Structures:
-    """Structures with reference energies and forces, stored as concatenated arrays."""
+    """Structures with reference energies, forces and optional stresses, stored as concatenated arrays."""
     positions: np.ndarray          # (sum N, 3) Angstrom
     numbers: np.ndarray            # (sum N,)
     offsets: np.ndarray            # (M + 1,)
@@ -53,6 +61,15 @@ class Structures:
     multiplicities: np.ndarray     # (M,)
     cells: np.ndarray              # (M, 3, 3); rows of isolated structures are zero
     periodic: np.ndarray           # (M,) bool
+    stresses: np.ndarray | None = None    # (M, 6) ASE Voigt [xx,yy,zz,yz,xz,xy] eV/A^3
+    has_stress: np.ndarray | None = None  # (M,) bool
+
+    def __post_init__(self):
+        m = len(self.energies)
+        if self.stresses is None:
+            self.stresses = np.zeros((m, 6), dtype=np.float64)
+        if self.has_stress is None:
+            self.has_stress = np.zeros(m, dtype=bool)
 
     def __len__(self):
         return len(self.energies)
@@ -64,13 +81,33 @@ class Structures:
     def subset(self, indices):
         indices = np.asarray(indices, dtype=np.int64)
         atoms = np.concatenate([np.arange(self.offsets[i], self.offsets[i + 1]) for i in indices])
-        return Structures(self.positions[atoms], self.numbers[atoms],
-                          np.concatenate([[0], np.cumsum(self.sizes[indices])]), self.energies[indices],
-                          self.forces[atoms], self.charges[indices], self.multiplicities[indices],
-                          self.cells[indices], self.periodic[indices])
+        return Structures(
+            self.positions[atoms], self.numbers[atoms],
+            np.concatenate([[0], np.cumsum(self.sizes[indices])]), self.energies[indices],
+            self.forces[atoms], self.charges[indices], self.multiplicities[indices],
+            self.cells[indices], self.periodic[indices],
+            self.stresses[indices], self.has_stress[indices],
+        )
 
 
-def _check(data, name):
+def _as_voigt_stress(raw, cell, *, is_virial: bool, where: str) -> np.ndarray:
+    arr = np.asarray(raw, dtype=np.float64)
+    if arr.shape == (3, 3):
+        voigt = tensor_to_voigt(arr)
+    elif arr.size == 6:
+        voigt = arr.reshape(6)
+    elif arr.size == 9:
+        voigt = tensor_to_voigt(arr.reshape(3, 3))
+    else:
+        raise ValueError(f'{where}: expected stress/virial with 6 (Voigt) or 9 (3x3) entries, got shape {arr.shape}')
+    if not np.isfinite(voigt).all():
+        raise ValueError(f'{where}: stress/virial must be finite')
+    if is_virial:
+        voigt = virial_to_stress(voigt, cell)
+    return voigt.astype(np.float64)
+
+
+def _check(data, name, *, max_z=MAX_Z):
     def require(condition, message):
         if not condition:
             raise ValueError(f'{name}: {message}')
@@ -81,28 +118,34 @@ def _check(data, name):
     require(data.positions.shape == (n, 3) and np.isfinite(data.positions).all(), 'positions must be finite (N, 3)')
     require(data.forces.shape == (n, 3) and np.isfinite(data.forces).all(), 'forces must be finite (N, 3)')
     require(np.isfinite(data.energies).all(), 'energies must be finite')
-    bad = sorted(set(data.numbers[(data.numbers < 1) | (data.numbers > MAX_Z)].tolist()))
-    require(not bad, f'atomic numbers outside 1-83 (H to Bi): {bad[:5]}')
+    bad = sorted(set(data.numbers[(data.numbers < 1) | (data.numbers > max_z)].tolist()))
+    require(not bad, f'atomic numbers outside 1-{max_z}: {bad[:5]}')
     require(np.isfinite(data.charges).all(), 'charges must be finite')
     require(np.all(data.multiplicities >= 1), 'multiplicities must be integers 2S+1 >= 1')
     volumes = np.abs(np.linalg.det(data.cells[data.periodic])) if data.periodic.any() else np.ones(1)
     require(np.all(volumes > 0), 'periodic cells must have nonzero volume')
+    require(data.stresses.shape == (m, 6) and np.isfinite(data.stresses).all(), 'stresses must be finite (M, 6)')
+    require(data.has_stress.shape == (m,), 'has_stress must have length M')
+    if bool((data.has_stress & ~data.periodic).any()):
+        raise ValueError(f'{name}: reference stress/virial requires periodic cells')
     return data
 
 
-def read_structures(path, *, energy_key=None, forces_key=None):
+def read_structures(path, *, energy_key=None, forces_key=None, stress_key=None, virial_key=None):
     """Read training structures.
 
     NPZ: ``positions`` (sum N, 3), ``numbers`` (sum N,), ``offsets`` (M + 1,), ``energies`` (M,) and
-    ``forces`` (sum N, 3), optionally ``total_charge`` and ``multiplicity`` (M,) and ``cells`` (M, 3, 3),
-    which makes every structure periodic.
+    ``forces`` (sum N, 3), optionally ``total_charge`` and ``multiplicity`` (M,), ``cells`` (M, 3, 3)
+    (making structures periodic), and ``stresses`` (M, 6) or (M, 3, 3) in eV/A^3 (ASE Voigt) or
+    ``virials`` (M, 6) or (M, 3, 3) in eV (converted via ``sigma = -W / V``).
 
-    Any other file is read with ``ase.io.read(path, index=":")``. The energy and forces come from the
-    frame's calculator results (extended XYZ ``energy=`` and ``forces`` columns), or from
-    ``atoms.info[energy_key]`` and ``atoms.arrays[forces_key]``. ``atoms.info["charge"]`` and
-    ``atoms.info["multiplicity"]`` (or ``"spin"``, the OMol25 convention for the multiplicity) default to
-    0 and 1. Frames must have ``pbc`` all True (periodic) or all False (isolated).
+    Any other file is read with ``ase.io.read(path, index=":")``. The energy, forces, and optional
+    stress come from the frame's calculator results (extended XYZ ``energy=``, ``forces``, ``stress``
+    or ``virial``), or from ``atoms.info[energy_key]``, ``atoms.arrays[forces_key]``,
+    ``atoms.info[stress_key]``, or ``atoms.info[virial_key]``.
     """
+    if stress_key is not None and virial_key is not None:
+        raise ValueError('Pass at most one of stress_key and virial_key')
     path = Path(path)
     if path.suffix == '.npz':
         with np.load(path, allow_pickle=False) as z:
@@ -111,18 +154,35 @@ def read_structures(path, *, energy_key=None, forces_key=None):
                 raise ValueError(f'{path.name} is missing {", ".join(missing)}')
             offsets = z['offsets'].astype(np.int64)
             m = len(offsets) - 1
-            cells = z['cells'].astype(np.float64) if 'cells' in z else np.zeros((m, 3, 3))
-            data = Structures(z['positions'].astype(np.float64), z['numbers'].astype(np.int64), offsets,
-                              z['energies'].astype(np.float64).reshape(-1), z['forces'].astype(np.float64),
-                              z['total_charge'].astype(np.float64).reshape(-1) if 'total_charge' in z else np.zeros(m),
-                              z['multiplicity'].astype(np.int64).reshape(-1) if 'multiplicity' in z else np.ones(m, np.int64),
-                              cells.reshape(m, 3, 3), np.full(m, 'cells' in z))
+            has_cells = 'cells' in z
+            cells = z['cells'].astype(np.float64).reshape(m, 3, 3) if has_cells else np.zeros((m, 3, 3))
+            periodic = z['periodic'].astype(bool).reshape(m) if 'periodic' in z else np.full(m, has_cells)
+            stresses = np.zeros((m, 6), dtype=np.float64)
+            has_stress = np.zeros(m, dtype=bool)
+            if 'stresses' in z:
+                raw = np.asarray(z['stresses'], dtype=np.float64)
+                stresses = tensor_to_voigt(raw) if raw.ndim == 3 else raw.reshape(m, 6)
+                has_stress = z['has_stress'].astype(bool).reshape(m) if 'has_stress' in z else periodic.copy()
+            elif 'virials' in z:
+                raw = np.asarray(z['virials'], dtype=np.float64)
+                vir = tensor_to_voigt(raw) if raw.ndim == 3 else raw.reshape(m, 6)
+                has_stress = z['has_stress'].astype(bool).reshape(m) if 'has_stress' in z else periodic.copy()
+                for idx in np.flatnonzero(has_stress):
+                    stresses[idx] = virial_to_stress(vir[idx], cells[idx])
+            data = Structures(
+                z['positions'].astype(np.float64), z['numbers'].astype(np.int64), offsets,
+                z['energies'].astype(np.float64).reshape(-1), z['forces'].astype(np.float64),
+                z['total_charge'].astype(np.float64).reshape(-1) if 'total_charge' in z else np.zeros(m),
+                z['multiplicity'].astype(np.int64).reshape(-1) if 'multiplicity' in z else np.ones(m, np.int64),
+                cells, periodic, stresses, has_stress,
+            )
         return _check(data, path.name)
     from ase.io import read
     frames = read(str(path), index=':')
     if not isinstance(frames, list):
         frames = [frames]
     positions, numbers, energies, forces, charges, multiplicities, cells, periodic = ([] for _ in range(8))
+    stresses, has_stress = [], []
     for k, atoms in enumerate(frames):
         where = f'{path.name} frame {k}'
         results = getattr(atoms.calc, 'results', {}) if atoms.calc is not None else {}
@@ -148,22 +208,56 @@ def read_structures(path, *, energy_key=None, forces_key=None):
         pbc = np.asarray(atoms.pbc, dtype=bool)
         if pbc.any() and not pbc.all():
             raise ValueError(f'{where}: pbc must be all True (periodic) or all False (isolated)')
+        is_per = bool(pbc.all())
+        cell_arr = atoms.cell.array.astype(np.float64) if is_per else np.zeros((3, 3), dtype=np.float64)
         multiplicity = float(info.get('multiplicity', info.get('spin', 1)))
         if multiplicity != int(multiplicity):
             raise ValueError(f'{where}: the multiplicity 2S+1 must be an integer')
+
+        frame_stress = np.zeros(6, dtype=np.float64)
+        frame_has_stress = False
+        if stress_key is not None:
+            if stress_key not in info:
+                raise ValueError(f'{where}: no atoms.info[{stress_key!r}]')
+            if not is_per:
+                raise ValueError(f'{where}: stress_key given on a non-periodic frame')
+            frame_stress = _as_voigt_stress(info[stress_key], cell_arr, is_virial=False, where=where)
+            frame_has_stress = True
+        elif virial_key is not None:
+            if virial_key not in info:
+                raise ValueError(f'{where}: no atoms.info[{virial_key!r}]')
+            if not is_per:
+                raise ValueError(f'{where}: virial_key given on a non-periodic frame')
+            frame_stress = _as_voigt_stress(info[virial_key], cell_arr, is_virial=True, where=where)
+            frame_has_stress = True
+        elif is_per:
+            if 'stress' in results:
+                frame_stress = _as_voigt_stress(results['stress'], cell_arr, is_virial=False, where=where)
+                frame_has_stress = True
+            elif 'stress' in info:
+                frame_stress = _as_voigt_stress(info['stress'], cell_arr, is_virial=False, where=where)
+                frame_has_stress = True
+            elif 'virial' in info:
+                frame_stress = _as_voigt_stress(info['virial'], cell_arr, is_virial=True, where=where)
+                frame_has_stress = True
+
         positions.append(atoms.positions)
         numbers.append(atoms.numbers)
         energies.append(float(energy))
         forces.append(np.asarray(frame_forces, dtype=np.float64).reshape(-1, 3))
         charges.append(float(info.get('charge', 0)))
         multiplicities.append(int(multiplicity))
-        cells.append(atoms.cell.array if pbc.all() else np.zeros((3, 3)))
-        periodic.append(bool(pbc.all()))
-    data = Structures(np.concatenate(positions).astype(np.float64), np.concatenate(numbers).astype(np.int64),
-                      np.concatenate([[0], np.cumsum([len(x) for x in numbers])]).astype(np.int64),
-                      np.array(energies), np.concatenate(forces), np.array(charges),
-                      np.array(multiplicities, dtype=np.int64), np.array(cells, dtype=np.float64).reshape(-1, 3, 3),
-                      np.array(periodic))
+        cells.append(cell_arr)
+        periodic.append(is_per)
+        stresses.append(frame_stress)
+        has_stress.append(frame_has_stress)
+    data = Structures(
+        np.concatenate(positions).astype(np.float64), np.concatenate(numbers).astype(np.int64),
+        np.concatenate([[0], np.cumsum([len(x) for x in numbers])]).astype(np.int64),
+        np.array(energies), np.concatenate(forces), np.array(charges),
+        np.array(multiplicities, dtype=np.int64), np.array(cells, dtype=np.float64).reshape(-1, 3, 3),
+        np.array(periodic), np.array(stresses, dtype=np.float64).reshape(-1, 6), np.array(has_stress, dtype=bool),
+    )
     return _check(data, path.name)
 
 
@@ -214,19 +308,22 @@ def _collate(data, group, device):
     if data.periodic[group[0]]:
         batch['cell'] = torch.as_tensor(data.cells[group], dtype=torch.float32, device=device)
         batch['pbc'] = torch.ones((len(group), 3), dtype=torch.bool, device=device)
-    targets = dict(energy=torch.as_tensor(data.energies[group], dtype=torch.float64, device=device),
-                   forces=torch.as_tensor(data.forces[atoms], dtype=torch.float32, device=device))
+    targets = dict(
+        energy=torch.as_tensor(data.energies[group], dtype=torch.float64, device=device),
+        forces=torch.as_tensor(data.forces[atoms], dtype=torch.float32, device=device),
+        stress=torch.as_tensor(data.stresses[group], dtype=torch.float32, device=device),
+        has_stress=torch.as_tensor(data.has_stress[group], dtype=torch.bool, device=device),
+    )
     return batch, targets
 
 
-def _predict(model, batch, create_graph):
-    import torch
-    from hyff.graph import radius_edges
-    positions = batch['positions'].requires_grad_(True)
-    with torch.enable_grad():
-        energy = model.energy(batch, radius_edges(batch, model.cutoff))
-        forces = -torch.autograd.grad(energy.sum(), positions, create_graph=create_graph)[0]
-    return energy, forces
+def _predict(model, batch, create_graph, *, need_stress: bool = False):
+    from hyff.graph import energy_forces, energy_forces_stress, radius_edges
+    edges = radius_edges(batch, float(model.cutoff))
+    if need_stress and 'cell' in batch:
+        return energy_forces_stress(model, batch, edges, create_graph=create_graph)
+    energy, forces = energy_forces(model, batch, edges, create_graph=create_graph)
+    return energy, forces, None
 
 
 # ----------------------------------------------------------------------------- configuration
@@ -247,6 +344,7 @@ class FineTuneConfig:
     batch_atoms: int = 2048             # atoms per batch
     energy_weight: float = 10.0         # weight of the squared energy error per atom (eV/atom)^2
     force_weight: float = 1.0           # weight of the squared force error per component (eV/A)^2
+    stress_weight: float = 0.0          # weight of the squared Voigt stress error (eV/A^3)^2
     freeze: list = field(default_factory=list)       # parameter name patterns kept fixed
     train_only: list = field(default_factory=list)   # if given, only parameters matching these train
     refit_element_energies: bool = True
@@ -254,6 +352,8 @@ class FineTuneConfig:
     clip_grad_norm: float | None = 10.0
     energy_key: str | None = None
     forces_key: str | None = None
+    stress_key: str | None = None
+    virial_key: str | None = None
     device: str | None = None           # default: cuda if available, else cpu
     gpus: int = 1                       # data-parallel GPUs of this machine (batch_atoms is per GPU)
     seed: int = 0
@@ -264,10 +364,12 @@ class FineTuneConfig:
             value = getattr(self, name)
             if isinstance(value, bool) or not isinstance(value, int) or value < 1:
                 raise ValueError(f'{name} must be a positive integer, got {value!r}')
-        for name in ('energy_weight', 'force_weight'):
+        for name in ('energy_weight', 'force_weight', 'stress_weight'):
             value = getattr(self, name)
             if not (isinstance(value, (int, float)) and math.isfinite(value) and value >= 0):
                 raise ValueError(f'{name} must be a finite number >= 0, got {value!r}')
+        if self.stress_key is not None and self.virial_key is not None:
+            raise ValueError('stress_key and virial_key are mutually exclusive')
         if self.lr is not None and not (isinstance(self.lr, (int, float)) and math.isfinite(self.lr) and self.lr > 0):
             raise ValueError(f'lr must be a positive number or None, got {self.lr!r}')
         if not 0 <= self.valid_fraction < 1:
@@ -321,10 +423,18 @@ def select_trainable(model, freeze=(), train_only=()):
     return trainable, sum(p.numel() for p in model.parameters())
 
 
+def _model_max_z(model) -> int:
+    if hasattr(model, 'max_z') and model.max_z is not None:
+        return int(model.max_z)
+    if getattr(model, 'element_offset', None) is not None:
+        return int(model.element_offset.weight.shape[0]) - 1
+    return 83
+
+
 # ----------------------------------------------------------------------------- weights
 
 def export_weights(model, source_weights, directory):
-    """Write ``weights.safetensors`` and ``weights.json`` (the source architecture) into ``directory``."""
+    """Write ``weights.safetensors`` and ``weights.json`` (preserving source architecture & energy_reference)."""
     from safetensors.torch import save_file
     from hyff.weights import config_path, entry_path, sha256
     directory = Path(directory)
@@ -335,7 +445,8 @@ def export_weights(model, source_weights, directory):
     save_file(state, str(temporary))
     os.replace(temporary, target)
     source = json.loads(config_path(entry_path(source_weights)).read_text())
-    config = {key: source[key] for key in ('format', 'model_id', 'model_config', 'numerical_execution') if key in source}
+    keep = ('format', 'model_id', 'model_config', 'numerical_execution', 'energy_reference')
+    config = {key: source[key] for key in keep if key in source}
     config['weights_sha256'] = sha256(target)
     (directory / 'weights.json').write_text(json.dumps(config, indent=1) + '\n')
     return directory
@@ -429,13 +540,16 @@ class FineTune:
         self.source = dict(model=selection.name, weights=selection.weights, sha256=selection.sha256)
         torch.set_float32_matmul_precision('highest')
         self.model, _ = load_model(selection.weights, self.device)
+        self.max_z = _model_max_z(self.model)
         self.trainable, self.total = select_trainable(self.model, config.freeze, config.train_only)
-        self.data = read_structures(config.train, energy_key=config.energy_key, forces_key=config.forces_key)
+        read_kw = dict(energy_key=config.energy_key, forces_key=config.forces_key,
+                       stress_key=config.stress_key, virial_key=config.virial_key)
+        self.data = _check(read_structures(config.train, **read_kw), Path(config.train).name, max_z=self.max_z)
         files = [config.train] + ([config.valid] if config.valid else [])
         self.data_sha256 = [sha256(path) for path in files]
         rng = np.random.default_rng(config.seed)
         if config.valid:
-            self.valid = read_structures(config.valid, energy_key=config.energy_key, forces_key=config.forces_key)
+            self.valid = _check(read_structures(config.valid, **read_kw), Path(config.valid).name, max_z=self.max_z)
             self.train_indices = np.arange(len(self.data))
         else:
             order = rng.permutation(len(self.data))
@@ -443,6 +557,8 @@ class FineTune:
             count = min(max(count, 1 if config.valid_fraction > 0 and len(self.data) > 1 else 0), len(self.data) - 1)
             self.valid = self.data.subset(np.sort(order[:count])) if count else None
             self.train_indices = np.sort(order[count:])
+        if config.stress_weight > 0 and not bool(self.data.has_stress[self.train_indices].any()):
+            raise ValueError('stress_weight > 0 but no training structures carry reference stress or virial')
         self.parameters = [p for p in self.model.parameters() if p.requires_grad]
         self.lr = config.lr if config.lr is not None else DEFAULT_LR.get(selection.name, 1e-5)
         self.optimizer = torch.optim.AdamW(self.parameters, lr=self.lr, weight_decay=0.0)
@@ -485,41 +601,58 @@ class FineTune:
         return self.lr * (c.min_lr_ratio + (1 - c.min_lr_ratio) * 0.5 * (1 + math.cos(math.pi * min(t, 1.0))))
 
     def evaluate(self, data, indices=None):
-        """Energy MAE (meV/atom), force MAE (meV/A) and the loss on ``data``."""
-        import torch
+        """Energy MAE (meV/atom), force MAE (meV/A), optional stress MAE (GPa) and total loss."""
         indices = np.arange(len(data)) if indices is None else indices
-        e_abs, e_sq, f_abs, f_sq, structures, components = 0., 0., 0., 0., 0, 0
+        e_abs, e_sq, f_abs, f_sq, s_abs, s_sq = 0., 0., 0., 0., 0., 0.
+        structures, components, stress_comps = 0, 0, 0
+        self.model.eval()
         groups = _batches(data, indices, self.config.batch_atoms, None)
         for group in groups[self.rank::self.world]:
             batch, targets = _collate(data, group, self.device)
-            energy, forces = _predict(self.model, batch, create_graph=False)
+            need_stress = bool(targets['has_stress'].any()) and (self.config.stress_weight > 0 or bool(data.has_stress.any()))
+            energy, forces, stress = _predict(self.model, batch, create_graph=False, need_stress=need_stress)
             de = ((energy.detach() - targets['energy']) / batch['n_atoms'].double()).cpu().numpy()
             df = (forces.detach() - targets['forces']).double()
             e_abs += float(np.abs(de).sum()); e_sq += float((de ** 2).sum())
             f_abs += float(df.abs().sum()); f_sq += float(df.square().sum())
             structures += len(group); components += df.numel()
-            del energy, forces
-        e_abs, e_sq, f_abs, f_sq, structures, components = self.all_sum(
-            [e_abs, e_sq, f_abs, f_sq, structures, components]).tolist()
-        structures, components = int(structures), int(components)
+            if stress is not None and bool(targets['has_stress'].any()):
+                mask = targets['has_stress']
+                ds = (stress.detach()[mask] - targets['stress'][mask]).double()
+                s_abs += float(ds.abs().sum()); s_sq += float(ds.square().sum())
+                stress_comps += ds.numel()
+            del energy, forces, stress
+        e_abs, e_sq, f_abs, f_sq, s_abs, s_sq, structures, components, stress_comps = self.all_sum(
+            [e_abs, e_sq, f_abs, f_sq, s_abs, s_sq, structures, components, stress_comps]).tolist()
+        structures, components, stress_comps = int(structures), int(components), int(stress_comps)
         c = self.config
         loss = c.energy_weight * e_sq / structures + c.force_weight * f_sq / components
-        return dict(energy_mae_meV_atom=1e3 * e_abs / structures, force_mae_meV_A=1e3 * f_abs / components,
-                    loss=loss, structures=structures)
+        if c.stress_weight > 0 and stress_comps > 0:
+            loss += c.stress_weight * s_sq / stress_comps
+        out = dict(energy_mae_meV_atom=1e3 * e_abs / structures, force_mae_meV_A=1e3 * f_abs / components,
+                   loss=loss, structures=structures)
+        if stress_comps > 0:
+            mae_ev_a3 = s_abs / stress_comps
+            out['stress_mae_meV_A3'] = 1e3 * mae_ev_a3
+            out['stress_mae_GPa'] = EV_A3_TO_GPA * mae_ev_a3
+        return out
 
     def refit_element_energies(self):
         """Least-squares per-element shifts of the energy offsets, from the training structures."""
         import torch
+        if getattr(self.model, 'element_offset', None) is None:
+            return
         data, indices = self.data, self.train_indices
         from hyff.graph import radius_edges
+        self.model.eval()
         predicted = np.zeros(len(data))
         with torch.no_grad():
             groups = _batches(data, indices, self.config.batch_atoms, None)
             for group in groups[self.rank::self.world]:
                 batch, _ = _collate(data, group, self.device)
-                predicted[group] = self.model.energy(batch, radius_edges(batch, self.model.cutoff)).double().cpu().numpy()
+                predicted[group] = self.model.energy(batch, radius_edges(batch, float(self.model.cutoff))).double().cpu().numpy()
         predicted = self.all_sum(predicted).cpu().numpy()
-        counts = np.zeros((len(indices), MAX_Z + 1))
+        counts = np.zeros((len(indices), self.max_z + 1))
         for row, i in enumerate(indices):
             np.add.at(counts[row], data.numbers[data.offsets[i]:data.offsets[i + 1]], 1)
         present = np.flatnonzero(counts.sum(0))
@@ -534,7 +667,7 @@ class FineTune:
         before = np.abs(residual / data.sizes[indices]).mean()
         after = np.abs((residual - counts[:, present] @ delta) / data.sizes[indices]).mean()
         self.element_shifts = {int(z): float(d) for z, d in zip(present, delta)}
-        self.say(f'refitted element energies (eV): ' + ', '.join(f'Z={z}: {d:+.4f}' for z, d in self.element_shifts.items())
+        self.say('refitted element energies (eV): ' + ', '.join(f'Z={z}: {d:+.4f}' for z, d in self.element_shifts.items())
                  + f'; training energy MAE {1e3 * before:.2f} -> {1e3 * after:.2f} meV/atom')
 
     # -- checkpoints
@@ -601,17 +734,27 @@ class FineTune:
 
     def train_step(self, group):
         """Gradients of the loss over the batches of all processes (``group`` is this process's batch); returns
-        the loss. The loss is normalized by the global structure and force-component counts, so the summed
-        gradient equals the gradient of one batch holding all of them."""
-        import torch
+        the loss. The loss is normalized by the global structure, force-component and stress-component counts,
+        so the summed gradient equals the gradient of one batch holding all of them."""
         c = self.config
+        self.model.train()
         batch, targets = _collate(self.data, group, self.device)
-        energy, forces = _predict(self.model, batch, create_graph=True)
+        use_stress = c.stress_weight > 0 and bool(targets['has_stress'].any())
+        energy, forces, stress = _predict(self.model, batch, create_graph=True, need_stress=use_stress)
         de = (energy - targets['energy']) / batch['n_atoms'].double()
         energy_sum = de.square().sum()
         force_sum = (forces - targets['forces']).square().sum()
-        counts = self.all_sum([len(group), forces.numel()])
+        if use_stress and stress is not None:
+            mask = targets['has_stress']
+            stress_sum = (stress[mask] - targets['stress'][mask]).square().sum()
+            stress_comps = int(mask.sum().item()) * 6
+        else:
+            stress_sum = energy_sum * 0.0
+            stress_comps = 0
+        counts = self.all_sum([len(group), forces.numel(), stress_comps])
         loss = c.energy_weight * energy_sum / counts[0] + c.force_weight * force_sum / counts[1]
+        if c.stress_weight > 0 and float(counts[2]) > 0:
+            loss = loss + c.stress_weight * stress_sum / counts[2]
         self.optimizer.zero_grad(set_to_none=True)
         loss.backward()
         if self.world > 1:
@@ -623,9 +766,10 @@ class FineTune:
         import torch
         c = self.config
         self.out.mkdir(parents=True, exist_ok=True)
+        stress_note = f', stress_weight {c.stress_weight:g}' if c.stress_weight > 0 else ''
         self.say(f'fine-tuning {self.source["model"] or self.source["weights"]}: {len(self.train_indices)} training and '
                  f'{0 if self.valid is None else len(self.valid)} validation structures, '
-                 f'{self.trainable:,} of {self.total:,} parameters trainable, peak lr {self.lr:g}, '
+                 f'{self.trainable:,} of {self.total:,} parameters trainable, peak lr {self.lr:g}{stress_note}, '
                  + (f'{self.world} GPUs' if self.world > 1 else f'device {self.device}'))
         if c.resume:
             self.load_checkpoint()
@@ -642,8 +786,9 @@ class FineTune:
                 # The starting weights compete for best/: it is never worse on validation than the start.
                 self.best = dict(epoch=0, score=start['loss'])
                 self.export('best')
+                s_msg = f', stress MAE {start["stress_mae_GPa"]:.3f} GPa' if 'stress_mae_GPa' in start else ''
                 self.say(f'epoch 0: valid energy MAE {start["energy_mae_meV_atom"]:.3f} meV/atom, '
-                         f'force MAE {start["force_mae_meV_A"]:.2f} meV/A')
+                         f'force MAE {start["force_mae_meV_A"]:.2f} meV/A{s_msg}')
         while self.epoch < c.epochs:
             started = time.perf_counter()
             groups = shard(_batches(self.data, self.train_indices, c.batch_atoms, self.rng), self.rank, self.world)
@@ -671,8 +816,9 @@ class FineTune:
                 self.export('best')
             message = f'epoch {self.epoch}/{c.epochs}: train loss {record["train_loss"]:.3g}'
             if valid is not None:
+                s_msg = f', stress MAE {valid["stress_mae_GPa"]:.3f} GPa' if 'stress_mae_GPa' in valid else ''
                 message += (f', valid energy MAE {valid["energy_mae_meV_atom"]:.3f} meV/atom, '
-                            f'force MAE {valid["force_mae_meV_A"]:.2f} meV/A')
+                            f'force MAE {valid["force_mae_meV_A"]:.2f} meV/A{s_msg}')
             self.say(message + f', lr {lr:.2e}, {record["seconds"]:.1f} s' + (' (best)' if improved else ''))
             self.save_checkpoint()
         final = self.export('final')
@@ -694,11 +840,11 @@ class FineTune:
 
 
 def finetune(model=None, *, train, output='hyff_finetune', weights=None, verbose=True, **options):
-    """Fine-tune a model on reference energies and forces; see :class:`FineTuneConfig` for the options.
+    """Fine-tune a model on reference energies, forces and optional stresses; see :class:`FineTuneConfig`.
 
     Returns the summary written to ``output/finetune.json``; ``summary["best"]`` (lowest validation loss)
-    and ``summary["final"]`` are weight directories for ``hyff.load(weights=...)``, ``hyff.Simulation``
-    and the ASE calculator.
+    and ``summary["final"]`` are weight directories for ``hyff.load(weights=...)``, ``hyff.Simulation``,
+    ``HyFFCalculator``, and ``HyFFTorchSimModel``.
     """
     config = FineTuneConfig(train=str(train), model=model, weights=None if weights is None else str(weights),
                             output=str(output), **options)

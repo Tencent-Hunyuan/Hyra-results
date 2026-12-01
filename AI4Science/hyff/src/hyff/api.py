@@ -85,6 +85,22 @@ class Model:
         energy, forces = self._potential(*_structure(positions, numbers, cell, charge, multiplicity))
         return float(energy.sum()), forces.cpu().numpy()
 
+    def energy_forces_stress(self, positions, numbers, cell, charge=0, multiplicity=1, *, voigt=True):
+        """Energy (eV), forces (eV/A) and stress (eV/A^3) of one periodic structure.
+
+        Convention: ``sigma = +(1/V) dE/depsilon`` (ASE sign convention; virial ``W = -V * sigma``).
+        Returns ``(energy_eV, forces_eV_A, stress_eV_A3)`` where stress is Voigt ``(6,)``
+        ``[xx, yy, zz, yz, xz, xy]`` when ``voigt=True`` (default) or symmetric ``(3, 3)``
+        when ``voigt=False``.
+        """
+        if cell is None:
+            raise ValueError('energy_forces_stress requires a periodic (3, 3) cell')
+        energy, forces, stress = self._potential.energy_forces_stress(
+            *_structure(positions, numbers, cell, charge, multiplicity),
+            return_tensor_stress=not voigt,
+        )
+        return float(energy.sum()), forces.cpu().numpy(), stress[0].double().cpu().numpy()
+
     def create_engine(self, positions, numbers, cell=None, **options):
         """Fast fixed-topology engine for this model and one system; see :func:`hyff.create_engine`."""
         return create_engine(self.name or self.weights, positions, numbers, cell,
@@ -95,7 +111,7 @@ class Model:
 
 
 def load(model=None, *, weights=None, device='cuda', skin=1.5, long_range=None):
-    """Load a model by name (presto, vivace, moderato, andante, largo) or from a checkpoint.
+    """Load a model by name (presto..largo, mat-flash, mat-pro, mol-flash, mol-pro) or from a checkpoint.
 
     A named model's weights are downloaded into the cache directory on first
     use (see ``hyff models``). ``weights`` selects an explicit checkpoint: a
@@ -113,12 +129,12 @@ def load(model=None, *, weights=None, device='cuda', skin=1.5, long_range=None):
 
 
 class Engine:
-    """Energy/force engine for one system with a fixed atom list (CUDA).
+    """Energy/force/stress engine for one system with a fixed atom list (CUDA).
 
     ``engine(positions)`` returns ``(energy, forces)`` as CUDA tensors and
     reuses captured graphs and neighbour lists between calls; use
-    ``energy_forces`` for Python/NumPy outputs. Close it (or use it as a
-    context manager) to release the captured graphs.
+    ``energy_forces`` or ``energy_forces_stress`` for Python/NumPy outputs.
+    Close it (or use it as a context manager) to release the captured graphs.
     """
 
     def __init__(self, made, selection):
@@ -140,9 +156,60 @@ class Engine:
         batch['positions'] = torch.as_tensor(positions, dtype=torch.float32, device=batch['positions'].device)
         return self._made['engine'](batch)
 
+    def set_cell(self, cell):
+        """Update the periodic cell in place when supported by the underlying fast engine."""
+        eng = self._made['engine']
+        if hasattr(eng, 'set_cell'):
+            eng.set_cell(cell)
+            if 'cell' in self._made['batch']:
+                import torch
+                values = torch.as_tensor(np.asarray(cell, dtype=np.float32), device=self._made['batch']['cell'].device)
+                self._made['batch']['cell'].copy_(values.reshape(self._made['batch']['cell'].shape))
+            return
+        raise NotImplementedError(f'Engine {self.engine!r} does not implement in-place set_cell')
+
+    def eval_gpu(self, positions, cell=None, *, strain=False):
+        """Zero-CPU-roundtrip GPU evaluation returning (energy_1_f64, forces_N3_f32, stress_6_f64_or_None)."""
+        eng = self._made['engine']
+        if hasattr(eng, 'eval_gpu'):
+            return eng.eval_gpu(positions, cell=cell, strain=strain)
+        if strain:
+            raise NotImplementedError(f'Engine {self.engine!r} does not implement GPU strain evaluation')
+        if cell is not None:
+            self.set_cell(cell)
+        e, f = self(positions)
+        return e.double().reshape(1), f, None
+
     def energy_forces(self, positions):
         energy, forces = self(positions)
         return float(energy.sum()), forces.detach().cpu().numpy()
+
+    def energy_forces_stress(self, positions, cell=None, *, voigt=True):
+        """Energy (eV), forces (eV/A) and stress (eV/A^3) for the bound periodic system."""
+        from hyff.graph import energy_forces_stress as graph_efs, voigt_to_tensor
+        batch = self._made['batch']
+        if 'cell' not in batch:
+            raise ValueError('energy_forces_stress requires a periodic cell')
+        eng = self._made['engine']
+        if hasattr(eng, 'energy_forces_stress'):
+            e, f, s = eng.energy_forces_stress(positions, cell=cell)
+            s_np = s.detach().double().cpu().numpy()
+            if not voigt:
+                s_np = voigt_to_tensor(s_np)
+            return float(e.sum()), f.detach().cpu().numpy(), s_np
+        import torch
+        pos = torch.as_tensor(positions, dtype=torch.float32, device=batch['positions'].device)
+        eval_batch = {**batch, 'positions': pos}
+        if cell is not None:
+            eval_batch['cell'] = torch.as_tensor(
+                np.asarray(cell, dtype=np.float32).reshape(1, 3, 3), device=pos.device,
+            )
+        e, f, s = graph_efs(self._made['model'], eval_batch, return_tensor_stress=not voigt)
+        return float(e.detach().sum()), f.detach().cpu().numpy(), s[0].detach().double().cpu().numpy()
+
+    def stress(self, positions, *, voigt=True):
+        """Stress (eV/A^3, ASE sign ``+(1/V) dE/depsilon``) for the bound periodic system."""
+        return self.energy_forces_stress(positions, voigt=voigt)[2]
 
     def close(self):
         engine = self._made.get('engine')
@@ -262,6 +329,82 @@ class Simulation:
         self.close()
 
 
+def _predict_batch_v15(selection, positions, numbers, offsets, charge, multiplicity, *,
+                       device='cuda', mode='energy_forces', atom_capacity=0, graph_capacity=0, **ignored):
+    import time
+    import torch
+    from hyff.graph import energy_forces, radius_edges
+    from hyff.weights import load_model
+    pos = np.asarray(positions, dtype=np.float32)
+    z = np.asarray(numbers, dtype=np.int64)
+    off = np.asarray(offsets, dtype=np.int64)
+    q = np.asarray(charge, dtype=np.float32).reshape(-1)
+    mult = np.asarray(multiplicity, dtype=np.int64).reshape(-1)
+    m = len(off) - 1
+    if m < 1 or off[0] != 0 or off[-1] != len(pos):
+        raise ValueError('offsets must start at 0, have length M+1 >= 2, and end at len(positions)')
+    sizes = np.diff(off)
+    model, _ = load_model(selection.weights, device)
+    model.eval()
+    max_atoms = int(atom_capacity) if atom_capacity and atom_capacity > 0 else (2048 if selection.engine == 'v15_pro' else 8192)
+    max_graphs = int(graph_capacity) if graph_capacity and graph_capacity > 0 else (64 if selection.engine == 'v15_pro' else 512)
+    energies = np.empty(m, dtype=np.float64)
+    forces = np.empty_like(pos, dtype=np.float32) if mode == 'energy_forces' else None
+    t0 = time.perf_counter()
+    start = 0
+    while start < m:
+        end = start
+        atom_count = 0
+        while end < m and (end - start) < max_graphs:
+            next_atoms = int(sizes[end])
+            if end > start and atom_count + next_atoms > max_atoms:
+                break
+            atom_count += next_atoms
+            end += 1
+        a0, a1 = int(off[start]), int(off[end])
+        sub_sizes = sizes[start:end]
+        ptr = np.concatenate(([0], np.cumsum(sub_sizes)))
+        batch = dict(
+            positions=torch.as_tensor(pos[a0:a1], dtype=torch.float32, device=device),
+            atomic_numbers=torch.as_tensor(z[a0:a1], dtype=torch.int64, device=device),
+            batch=torch.repeat_interleave(
+                torch.arange(end - start, device=device, dtype=torch.int64),
+                torch.as_tensor(sub_sizes, device=device, dtype=torch.int64),
+            ),
+            ptr=torch.as_tensor(ptr, dtype=torch.int64, device=device),
+            n_atoms=torch.as_tensor(sub_sizes, dtype=torch.float32, device=device),
+            total_charge=torch.as_tensor(q[start:end], dtype=torch.float32, device=device),
+            multiplicity=torch.as_tensor(mult[start:end], dtype=torch.int64, device=device),
+        )
+        edges = radius_edges(batch, float(model.cutoff))
+        if mode == 'energy_forces':
+            e, f = energy_forces(model, batch, edges)
+            energies[start:end] = e.detach().double().cpu().numpy()
+            forces[a0:a1] = f.detach().float().cpu().numpy()
+        else:
+            with torch.no_grad():
+                e = model.energy(batch, edges)
+            energies[start:end] = e.detach().double().cpu().numpy()
+        start = end
+    if str(device).startswith('cuda') and torch.cuda.is_available():
+        torch.cuda.synchronize()
+    elapsed = time.perf_counter() - t0
+    return dict(
+        energies=energies,
+        forces=forces,
+        offsets=off,
+        metadata=dict(
+            model=selection.name,
+            checkpoint_sha256=selection.sha256,
+            route='v15_batched',
+            mode=mode,
+            molecules=int(m),
+            atoms=int(len(pos)),
+            prediction_host_seconds=float(elapsed),
+        ),
+    )
+
+
 def predict_batch(model, positions, numbers, offsets, charge=None, multiplicity=None, *, weights=None,
                   device='cuda', **options):
     """Energies and forces of many nonperiodic molecules in one flat collection.
@@ -274,6 +417,7 @@ def predict_batch(model, positions, numbers, offsets, charge=None, multiplicity=
     """
     import inspect
     from hyff.batch.collection import CollectionPotential, predict_collection
+    from hyff.registry import V15_ENGINES
     if 'cell' in options:
         raise ValueError('predict_batch evaluates isolated (nonperiodic) molecules; for a periodic system use '
                          'hyff.load(...).energy_forces or hyff.create_engine with cell=')
@@ -282,11 +426,14 @@ def predict_batch(model, positions, numbers, offsets, charge=None, multiplicity=
     if unknown:
         raise ValueError(f'Unknown predict_batch option {unknown[0]!r}; options are: {", ".join(sorted(allowed))}')
     selection = resolve(model, weights)
-    if selection.name is None:
-        raise ValueError('Batched inference needs one of the named model architectures')
     count = len(np.asarray(offsets)) - 1
     charge = np.zeros(count, np.float32) if charge is None else charge
     multiplicity = np.ones(count, np.int64) if multiplicity is None else multiplicity
+    if selection.engine in V15_ENGINES or (selection.name is None and weights is not None):
+        return _predict_batch_v15(selection, positions, numbers, offsets, charge, multiplicity,
+                                  device=device, **options)
+    if selection.name is None:
+        raise ValueError('Batched inference needs one of the named model architectures')
     result = predict_collection(selection.weights, positions, numbers, offsets, charge, multiplicity,
                                 tier=selection.name, device=device, **options)
     result['metadata'] = dict(result['metadata'], model=selection.name, checkpoint_sha256=selection.sha256)

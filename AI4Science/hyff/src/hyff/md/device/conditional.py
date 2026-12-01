@@ -7,6 +7,7 @@ import os
 import shutil
 from pathlib import Path
 import subprocess
+import warnings
 
 import torch
 
@@ -69,9 +70,12 @@ class CapturedChild:
         self.owner.enable_debug_mode()
         raw, self.handle = ct.c_void_p(), ct.c_void_p()
         lib = library()
-        with torch.cuda.graph(self.owner, stream=stream):
-            self.output = function()
-            check(lib.hyff_capture_graph(stream.cuda_stream, ct.byref(raw)))
+        # Debug mode makes PyTorch warn that the graph is kept; keeping it is the intent here.
+        with warnings.catch_warnings():
+            warnings.filterwarnings('ignore', message='DEBUG: TORCH_CUDAGRAPHS_DEBUG_PATH')
+            with torch.cuda.graph(self.owner, stream=stream):
+                self.output = function()
+                check(lib.hyff_capture_graph(stream.cuda_stream, ct.byref(raw)))
         check(lib.hyff_clone_graph(raw, ct.byref(self.handle)))
 
     def replay(self):

@@ -1,31 +1,36 @@
-"""ASE calculator for the HyFF models.
+"""ASE calculator for all HyFF models (Gen-1 presto..largo and v1.5 Flash/Pro).
 
-    from ase.build import molecule
+    from ase.build import bulk
     from hyff.calculator import HyFFCalculator
 
-    atoms = molecule("H2O")
-    atoms.calc = HyFFCalculator("presto")
-    energy, forces = atoms.get_potential_energy(), atoms.get_forces()
+    atoms = bulk("Si", "diamond", a=5.43)
+    atoms.calc = HyFFCalculator("mat-pro")
+    energy = atoms.get_potential_energy()   # eV
+    forces = atoms.get_forces()             # eV/A
+    stress = atoms.get_stress()             # eV/A^3, Voigt [xx, yy, zz, yz, xz, xy]
 
-The calculator returns the energy (eV) and forces (eV/A) of isolated (``pbc=False``) or fully periodic
-(``pbc=True``) systems. The total charge and the spin multiplicity 2S+1 are read from
-``atoms.info["charge"]`` and ``atoms.info["multiplicity"]`` (or ``atoms.info["spin"]``, the OMol25
-convention for the multiplicity); without them the calculator's ``charge`` and ``multiplicity`` are used.
-Stress is not available.
+The calculator returns ``energy`` (eV), ``free_energy`` (eV), ``forces`` (eV/A), and for
+fully periodic (``pbc=True``) systems ``stress`` (eV/A^3 in ASE Voigt convention
+``sigma = +(1/V) dE/depsilon``, compatible with ``FrechetCellFilter`` and ``ExpCellFilter``).
+The total charge and spin multiplicity 2S+1 are read from ``atoms.info["charge"]`` and
+``atoms.info["multiplicity"]`` (or ``atoms.info["spin"]``); without them the calculator's
+defaults are used.
 
-``engine="fast"`` builds the model's compiled CUDA engine for one system (fixed atoms, charge,
-multiplicity and periodicity) and reuses it while positions or the cell change, as in molecular dynamics
-and geometry optimization. A process can build at most two compiled engines, so a calculator that visits
-many different systems should use ``engine="eager"``, which evaluates the plain PyTorch model on any
-sequence of structures on the CPU or a GPU. ``engine="auto"`` (default) is ``fast`` on CUDA and ``eager``
-on the CPU.
+``engine="fast"`` builds the model's compiled CUDA engine for one fixed system and reuses it
+across steps (e.g. fixed-cell MD or fixed-cell geometry optimization). When a variable-cell
+filter (such as ``FrechetCellFilter``) changes the periodic cell on a v1.5 fixed-cell engine
+(``mat-flash``, ``mat-pro``, ``mol-flash``, ``mol-pro``), the calculator seamlessly delegates
+variable-cell evaluations to the shared eager GPU model without recompiling CUDA graphs.
+``engine="eager"`` evaluates the plain PyTorch model on any sequence of structures on CPU or GPU.
+``engine="auto"`` (default) selects ``fast`` on CUDA and ``eager`` on CPU.
 """
 from __future__ import annotations
 
 import numpy as np
-from ase.calculators.calculator import Calculator, all_changes
+from ase.calculators.calculator import Calculator, PropertyNotImplementedError, all_changes
 
 from hyff.api import _charge, _multiplicity, _structure
+from hyff.registry import V15_ENGINES
 
 ENGINES = ('auto', 'fast', 'eager')
 EAGER_OPTIONS = ('skin', 'long_range')
@@ -34,13 +39,13 @@ EAGER_OPTIONS = ('skin', 'long_range')
 class HyFFCalculator(Calculator):
     """ASE calculator: ``HyFFCalculator(model, weights=None, charge=0, multiplicity=1, engine='auto', device='cuda')``.
 
-    ``model`` is a model name (presto, vivace, moderato, andante, largo); ``weights`` an explicit checkpoint
-    such as fine-tuned weights. Further keyword options are those of :func:`hyff.create_engine` for the fast
-    engine (precision, statistics, skin, reserve, edge_reserve, long_range, conservation, capacity_policy,
-    expert_storage_alias) and ``skin`` and ``long_range`` for the eager engine.
+    ``model`` is a model name (``presto``, ``vivace``, ``moderato``, ``andante``, ``largo``,
+    ``mat-flash``, ``mat-pro``, ``mol-flash``, ``mol-pro``); ``weights`` is an explicit
+    checkpoint such as fine-tuned weights. Further keyword options are forwarded to
+    :func:`hyff.create_engine` for ``engine='fast'`` and ``skin``/``long_range`` for ``engine='eager'``.
     """
 
-    implemented_properties = ['energy', 'free_energy', 'forces']
+    implemented_properties = ['energy', 'free_energy', 'forces', 'stress']
 
     def __init__(self, model=None, *, weights=None, charge=0, multiplicity=1, engine='auto', device='cuda',
                  **options):
@@ -67,8 +72,14 @@ class HyFFCalculator(Calculator):
             if unknown:
                 raise ValueError(f"Option {unknown[0]!r} applies to engine='fast'; the eager engine takes "
                                  f"{', '.join(EAGER_OPTIONS)}")
+            self._ensure_eager()
+
+    def _ensure_eager(self):
+        if self._eager is None:
             import hyff
-            self._eager = hyff.load(model, weights=weights, device=self.device, **self.options)
+            eager_opts = {k: v for k, v in self.options.items() if k in EAGER_OPTIONS}
+            self._eager = hyff.load(self.model_name, weights=self.weights, device=self.device, **eager_opts)
+        return self._eager
 
     def system_state(self, atoms):
         """(charge, multiplicity, periodic) of ``atoms``, from ``atoms.info`` or the calculator defaults."""
@@ -94,23 +105,53 @@ class HyFFCalculator(Calculator):
         super().calculate(atoms, properties, system_changes)
         atoms = self.atoms
         charge, multiplicity, periodic = self.system_state(atoms)
+        need_stress = 'stress' in properties
+        if need_stress and not periodic:
+            raise PropertyNotImplementedError('Stress is only defined for periodic systems (pbc=True)')
         positions, numbers, cell, charge, multiplicity = _structure(
             atoms.positions, atoms.numbers, atoms.cell.array if periodic else None, charge, multiplicity)
+        stress = None
         if self.engine == 'eager':
-            energy, forces = self._eager.energy_forces(positions, numbers, cell, charge, multiplicity)
+            if need_stress:
+                energy, forces, stress = self._ensure_eager().energy_forces_stress(
+                    positions, numbers, cell, charge, multiplicity)
+            else:
+                energy, forces = self._ensure_eager().energy_forces(
+                    positions, numbers, cell, charge, multiplicity)
         else:
-            energy, forces = self._evaluate_fast(positions, numbers, cell, charge, multiplicity)
-        self.results = dict(energy=energy, free_energy=energy, forces=np.asarray(forces, dtype=np.float64))
+            energy, forces, stress = self._evaluate_fast(
+                positions, numbers, cell, charge, multiplicity, need_stress=need_stress)
+        results = dict(energy=float(energy), free_energy=float(energy),
+                       forces=np.asarray(forces, dtype=np.float64))
+        if stress is not None:
+            results['stress'] = np.asarray(stress, dtype=np.float64)
+        self.results = results
 
-    def _evaluate_fast(self, positions, numbers, cell, charge, multiplicity):
+    def _evaluate_fast(self, positions, numbers, cell, charge, multiplicity, *, need_stress=False):
         key = (numbers.tobytes(), charge, multiplicity, cell is not None)
         if self._fast is None or key != self._fast_key:
             self._build_fast(positions, numbers, cell, charge, multiplicity)
             self._fast_key = key
         elif cell is not None and not np.array_equal(cell, self._fast_cell):
-            self._set_cell(cell)
+            if self._fast.engine in V15_ENGINES:
+                try:
+                    self._fast.set_cell(cell)
+                    self._fast_cell = cell.copy()
+                except (ValueError, NotImplementedError):
+                    eager = self._ensure_eager()
+                    if need_stress:
+                        return eager.energy_forces_stress(positions, numbers, cell, charge, multiplicity)
+                    e, f = eager.energy_forces(positions, numbers, cell, charge, multiplicity)
+                    return e, f, None
+            else:
+                self._set_cell(cell)
+        if need_stress:
+            if self._fast.engine in V15_ENGINES:
+                return self._fast.energy_forces_stress(positions)
+            # Gen-1 compiled engines do not differentiate the cell; evaluate conservative strain autograd eagerly.
+            return self._ensure_eager().energy_forces_stress(positions, numbers, cell, charge, multiplicity)
         energy, forces = self._fast(positions)
-        return float(energy.double().sum()), forces.detach().double().cpu().numpy()
+        return float(energy.double().sum()), forces.detach().double().cpu().numpy(), None
 
     def _build_fast(self, positions, numbers, cell, charge, multiplicity):
         import hyff
@@ -123,10 +164,10 @@ class HyFFCalculator(Calculator):
             raise RuntimeError("A process can build at most two compiled HyFF engines, one per system (atoms, "
                                "charge, multiplicity, periodicity). To evaluate many different systems, use "
                                "HyFFCalculator(..., engine='eager').") from error
-        self._fast_cell = cell
+        self._fast_cell = None if cell is None else cell.copy()
 
     def _set_cell(self, cell):
-        """A new periodic cell for the same system, set in place (the engine reads the cell at run time)."""
+        """A new periodic cell for the same Gen-1 system, set in place."""
         import torch
         from hyff.kernels.long_range.backends import lr_kind, set_cell
         made = self._fast._made
@@ -137,7 +178,7 @@ class HyFFCalculator(Calculator):
                 target.copy_(values.reshape(target.shape))
         if lr_kind(made['model']) == 'spme':
             set_cell(made['model'], cell)
-        self._fast_cell = cell
+        self._fast_cell = cell.copy()
 
     def close(self):
         """Release the compiled engine (it is also released when the calculator is garbage collected)."""
