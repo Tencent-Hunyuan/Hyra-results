@@ -145,3 +145,27 @@ def test_lammps_driver_fast_dynamic_cell_and_sort_gpu():
         assert abs(out1['energy_eV'] - e_ref) < 1e-4
         assert np.abs(out1['forces_eV_A'] - f_ref).max() < 1e-4
         assert np.abs(out1['stress_voigt_eV_A3'] - s_ref).max() < 1e-5
+
+
+def test_flagship_frozen_projection_strict_and_fast_gpu():
+    from hyff.models.flagship import kernels as flagship_kernels
+
+    gen = torch.Generator(device='cuda').manual_seed(0)
+    for shape_x, shape_w in (
+        ((4096, 192), (192, 64)),
+        ((65536, 192), (192, 64)),
+        ((6, 2048, 160), (6, 160, 320)),
+    ):
+        x = torch.randn(*shape_x, device='cuda', dtype=torch.float32, generator=gen)
+        w = torch.randn(*shape_w, device='cuda', dtype=torch.float32, generator=gen)
+        ref = torch.matmul(x, w)
+
+        strict_proj = flagship_kernels.FrozenProjection(w, fast=False).cuda()
+        y_strict = strict_proj(x)
+        assert torch.isfinite(y_strict).all()
+        assert torch.allclose(y_strict, ref, atol=1e-5, rtol=1e-5)
+
+        fast_proj = flagship_kernels.FrozenProjection(w, fast=True).cuda()
+        y_fast = fast_proj(x)
+        assert torch.isfinite(y_fast).all()
+        assert (y_fast - ref).abs().max().item() < 0.1

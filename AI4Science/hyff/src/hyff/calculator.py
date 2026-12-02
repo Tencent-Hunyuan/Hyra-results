@@ -161,9 +161,12 @@ class HyFFCalculator(Calculator):
             self._fast = hyff.create_engine(self.model_name, positions, numbers, cell, charge=charge,
                                             multiplicity=multiplicity, weights=self.weights, **self.options)
         except CompiledEngineProcessLimitError as error:
-            raise RuntimeError("A process can build at most two compiled HyFF engines, one per system (atoms, "
-                               "charge, multiplicity, periodicity). To evaluate many different systems, use "
-                               "HyFFCalculator(..., engine='eager').") from error
+            error.add_note(
+                "A process can build at most two compiled HyFF engines, one per system (atoms, "
+                "charge, multiplicity, periodicity). To evaluate many different systems, use "
+                "HyFFCalculator(..., engine='eager')."
+            )
+            raise
         self._fast_cell = None if cell is None else cell.copy()
 
     def _set_cell(self, cell):

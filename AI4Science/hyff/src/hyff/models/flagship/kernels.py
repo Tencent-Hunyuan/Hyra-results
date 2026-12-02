@@ -1339,6 +1339,32 @@ def _gemm3(A,W,XS,WS,Y, M:tl.constexpr,K:tl.constexpr,N:tl.constexpr,
     value=(high+low*(1./2048.))*(tl.load(XS+batch*M+row,row<M,0.)*tl.load(WS))[:,None]
     tl.store(Y+(batch*M+row[:,None])*N+col[None,:],value,(row[:,None]<M)&(col[None,:]<N))
 
+def _parse_triton_major_minor() -> tuple[int, int]:
+    parts = triton.__version__.split("+")[0].split(".")
+    try:
+        return int(parts[0]), int(parts[1])
+    except (IndexError, ValueError):
+        return (0, 0)
+
+
+_IS_TRITON_36_PLUS = _parse_triton_major_minor() >= (3, 6)
+_HOPPER_SINGLE_STAGE_CACHE: dict[int | None, bool] = {}
+
+
+def _triton_hopper_single_stage(device_index: int | None = None) -> bool:
+    """Triton 3.6's Hopper (SM90+) software pipeliner miscompiles multi-stage
+    (num_stages >= 2) loops in _gemm3_fused_swiz / _gemm1_fp16_swiz into NaNs.
+    """
+    if not _IS_TRITON_36_PLUS:
+        return False
+    cached = _HOPPER_SINGLE_STAGE_CACHE.get(device_index)
+    if cached is not None:
+        return cached
+    flag = torch.cuda.is_available() and torch.cuda.get_device_capability(device_index)[0] >= 9
+    _HOPPER_SINGLE_STAGE_CACHE[device_index] = flag
+    return flag
+
+
 def _three_term_gemm(x,w,inv_w,tile):
     groups,m,k=x.shape
     n=w.shape[-1]
@@ -1348,8 +1374,9 @@ def _three_term_gemm(x,w,inv_w,tile):
     _split_rows[(triton.cdiv(m,8),groups)](x,packed,inv_x,m,k,x.stride(1),x.stride(2),x.stride(0),8,
                                           triton.next_power_of_2(k),num_warps=4)
     bm,bk,bn,warps=tile
+    stages=1 if _triton_hopper_single_stage(x.device.index) else 3
     _gemm3[(triton.cdiv(m,bm),triton.cdiv(n,bn),groups)](packed,w,inv_x,inv_w,out,m,k,n,bm,bk,bn,
-                                                        num_warps=warps,num_stages=3)
+                                                        num_warps=warps,num_stages=stages)
     return out
 
 class _FrozenProjection(torch.autograd.Function):
@@ -1402,7 +1429,9 @@ class FrozenProjection(torch.nn.Module):
         if self.fast:
             y = _OptProjFastFn.apply(x, self.planes, self.inverse, self.reverse_planes, self.reverse_inverse)
         else:
-            y = _OptProjStrictFn.apply(x, self.planes, self.inverse, self.reverse_planes, self.reverse_inverse)
+            # Strict FP32 mode (precision="fp32"): use exact IEEE FP32 matmul rather than
+            # FP16x3 limb splitting, avoiding approximation error and Triton 3.6 Hopper pipeliner NaNs.
+            y = torch.matmul(x, self.direct)
         return y if self.bias is None else y + self.bias
 
 
@@ -1484,20 +1513,25 @@ def _gemm1_fp16_swiz(
     tl.store(Y + (batch * M + row[:, None]) * N + col[None, :], acc * ws, (row[:, None] < M) & (col[None, :] < N))
 
 
-def _choose_gemm_tile(m, k, n, fast=False):
+def _choose_gemm_tile(m, k, n, fast=False, device_index=None):
     if fast:
         if n <= 32:
-            return (128, 32, 32, 4, 3) if m >= 4096 else (64, 32, 32, 4, 3)
-        if n % 128 == 0 and m >= 8192:
-            return (128, 64 if k >= 64 else 32, 128, 8, 4)
-        if n % 64 == 0:
-            return (128, 64 if k >= 64 else 32, 64, 4, 3) if m >= 4096 else (64, 32, 64, 4, 3)
-        return (64, 32, 32, 4, 3)
-    if n <= 32 or (n % 64 != 0 and n % 32 == 0):
-        return (128, 32, 32, 4, 3) if (m >= 50000 and n <= 32) else (64, 32, 32, 4, 3)
-    if k <= 32 and n >= 128 and m >= 50000:
-        return (64, 32, 128, 4, 3)
-    return (64, 32, 64, 4, 3)
+            tile = (128, 32, 32, 4, 3) if m >= 4096 else (64, 32, 32, 4, 3)
+        elif n % 128 == 0 and m >= 8192:
+            tile = (128, 64 if k >= 64 else 32, 128, 8, 4)
+        elif n % 64 == 0:
+            tile = (128, 64 if k >= 64 else 32, 64, 4, 3) if m >= 4096 else (64, 32, 64, 4, 3)
+        else:
+            tile = (64, 32, 32, 4, 3)
+    elif n <= 32 or (n % 64 != 0 and n % 32 == 0):
+        tile = (128, 32, 32, 4, 3) if (m >= 50000 and n <= 32) else (64, 32, 32, 4, 3)
+    elif k <= 32 and n >= 128 and m >= 50000:
+        tile = (64, 32, 128, 4, 3)
+    else:
+        tile = (64, 32, 64, 4, 3)
+    if _triton_hopper_single_stage(device_index):
+        return (*tile[:4], 1)
+    return tile
 
 
 def _apply_fused3(x, planes, inverse, ascale):
@@ -1512,7 +1546,7 @@ def _apply_fused3(x, planes, inverse, ascale):
     N = p3.shape[-1]
     out = x3.new_empty(G, M, N)
     if M > 0 and G > 0 and N > 0:
-        bm, bk, bn, nw, ns = _choose_gemm_tile(M, K, N, fast=False)
+        bm, bk, bn, nw, ns = _choose_gemm_tile(M, K, N, fast=False, device_index=x.device.index)
         grid = (triton.cdiv(M, bm) * triton.cdiv(N, bn), G)
         _gemm3_fused_swiz[grid](x3, p3, inverse, out, M, K, N, ascale, 1.0 / ascale, bm, bk, bn, 8, num_warps=nw, num_stages=ns)
     return out.reshape(*shape[:-1], N)
@@ -1530,7 +1564,7 @@ def _apply_fast1(x, wh, inverse, ascale):
     N = w3.shape[-1]
     out = x3.new_empty(G, M, N)
     if M > 0 and G > 0 and N > 0:
-        bm, bk, bn, nw, ns = _choose_gemm_tile(M, K, N, fast=True)
+        bm, bk, bn, nw, ns = _choose_gemm_tile(M, K, N, fast=True, device_index=x.device.index)
         grid = (triton.cdiv(M, bm) * triton.cdiv(N, bn), G)
         _gemm1_fp16_swiz[grid](x3, w3, inverse, out, M, K, N, ascale, 1.0 / ascale, bm, bk, bn, 8, num_warps=nw, num_stages=ns)
     return out.reshape(*shape[:-1], N)

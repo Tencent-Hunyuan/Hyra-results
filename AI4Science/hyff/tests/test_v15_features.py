@@ -302,3 +302,51 @@ def test_finetune_joint_efs_mat_flash_cpu(tmp_path):
     assert ft_model._potential.model.energy_reference is not None
     e_ft, f_ft, s_ft = ft_model.energy_forces_stress(pos, z, cell)
     assert np.isfinite(e_ft) and np.isfinite(f_ft).all() and np.isfinite(s_ft).all()
+
+
+def test_flagship_zero_edge_dimer_cpu():
+    from hyff.models import edge_kernels
+    from hyff.models.flagship.model import FlagshipPotential
+
+    dense = torch.empty(0, 9, 9)
+    comp = edge_kernels.compact(dense, lmax=2, mmax=1)
+    assert comp.shape == (0, len(edge_kernels.tables(2, 1)['dense_index']))
+
+    model = FlagshipPotential(
+        lmax=2, mmax=1, hidden=16, channels=8, edge_channels=8, mlp_hidden=32,
+        layers=2, cutoff=4.0, switch_width=0.5, n_rbf=8, radial_hidden=16,
+        chem_dim=8, grid_ffn=False, long_range_mode='none',
+    ).eval()
+    pos = torch.tensor([[0.0, 0.0, 0.0], [10.0, 0.0, 0.0]], dtype=torch.float32, requires_grad=True)
+    batch = {
+        'positions': pos,
+        'atomic_numbers': torch.tensor([1, 1], dtype=torch.long),
+        'batch': torch.zeros(2, dtype=torch.long),
+        'ptr': torch.tensor([0, 2], dtype=torch.long),
+    }
+    energy = model.energy(batch)
+    grad = torch.autograd.grad(energy.sum(), pos, allow_unused=True)[0]
+    forces = torch.zeros_like(pos) if grad is None else -grad
+    assert torch.isfinite(energy).all()
+    assert torch.isfinite(forces).all()
+    assert torch.allclose(forces, torch.zeros_like(forces), atol=1e-7)
+
+
+def test_calculator_preserves_compiled_engine_process_limit_error(monkeypatch):
+    from hyff.engines.compiler_budget import CompiledEngineProcessLimitError
+
+    def _refuse(*_args, **_kwargs):
+        raise CompiledEngineProcessLimitError(reason='attempt_limit', route='v15_flash', used=2, limit=2)
+
+    monkeypatch.setattr(hyff, 'create_engine', _refuse)
+    calc = HyFFCalculator.__new__(HyFFCalculator)
+    calc.model_name = 'mat-flash'
+    calc.weights = None
+    calc.options = {}
+    calc._fast = calc._fast_key = calc._fast_cell = None
+
+    with pytest.raises(CompiledEngineProcessLimitError) as caught:
+        calc._build_fast(np.zeros((2, 3)), np.array([14, 14]), None, 0, 1)
+    assert caught.value.reason == 'attempt_limit'
+    assert isinstance(caught.value, RuntimeError)
+    assert any("engine='eager'" in note for note in getattr(caught.value, '__notes__', ()))
