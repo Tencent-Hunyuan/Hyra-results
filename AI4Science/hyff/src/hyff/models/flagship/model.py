@@ -418,6 +418,8 @@ class V2Block(nn.Module):
     def _edge_path(self, x, sn, edge, n_atoms):
         src, dst = edge['src'], edge['dst']
         e = src.shape[0]
+        if e == 0:
+            return x.new_zeros(n_atoms, (self.lmax + 1) ** 2, self.edge_channels)
         L = self.lmax
         # 1. node-level source features
         xs = self.src_proj(self.x_norm(x))

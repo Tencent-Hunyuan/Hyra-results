@@ -32,5 +32,7 @@ we regard the two as on par. `mat-flash` (0.79190 card) is above DPA-4.1C-Air-OA
 
 ## Disclosure
 
-The training data are OMat24, MPtrj, sAlex and MDR Phonon PBE. WBM discovery and geometry results
-and PhononDB conductivity results informed the selection of the released materials checkpoints.
+The training data are OMat24, MPtrj, sAlex and a filtered 7,431-material subset (7,431 FC2 /
+5,469 FC3; see [`pft_splits/`](pft_splits/README.md) for the exact filtering funnel and kept
+`mp-id` lists) of MDR Phonon PBE. WBM discovery and geometry results and PhononDB conductivity
+results informed the selection of the released materials checkpoints.

@@ -76,7 +76,7 @@ def compact_index(lmax: int, mmax: int) -> torch.Tensor:
 def compact(dense: torch.Tensor, lmax: int, mmax: int, index: torch.Tensor | None = None) -> torch.Tensor:
     if index is None:
         index = torch.tensor(_tab(lmax, mmax)['dense_index'], device=dense.device)
-    return dense.reshape(dense.shape[0], -1).index_select(1, index)
+    return dense.flatten(1).index_select(1, index)
 
 
 # --------------------------------------------------------------------------------------
