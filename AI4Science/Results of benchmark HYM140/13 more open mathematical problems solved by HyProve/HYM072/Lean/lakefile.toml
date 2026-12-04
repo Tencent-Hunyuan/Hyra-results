@@ -1,0 +1,20 @@
+name = "hym072"
+version = "0.1.0"
+defaultTargets = ["Challenge", "Solution"]
+
+[[require]]
+name = "mathlib"
+git = "https://github.com/leanprover-community/mathlib4.git"
+rev = "16efc2c756299924184fe015f6384ad6538d42c7"
+
+[[lean_lib]]
+name = "Model"
+
+[[lean_lib]]
+name = "Challenge"
+
+[[lean_lib]]
+name = "Solution"
+
+[[lean_lib]]
+name = "Formal"
