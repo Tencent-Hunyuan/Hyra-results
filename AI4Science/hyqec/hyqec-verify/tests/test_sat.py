@@ -2,6 +2,7 @@ import gzip
 import itertools
 import json
 import random
+from collections import Counter
 
 import pytest
 
@@ -89,6 +90,27 @@ def test_orbit_roots_preserve_existence(seed):
     for W in range(0, 4):
         enc = sat.encode(c, W, orbits=orb)
         assert dpll(enc.formula.clauses, {}) == (W >= 3)
+
+
+def test_projection_and_orbit_roots():
+    """Existence, distinct Paulis and raw CNF model counts differ in encoding v1."""
+    code = StabilizerCode(3, [parse_pauli(g)[0] for g in ("ZZI", "IZZ")])
+
+    def counts(orbits=None):
+        f = sat.encode(code, 2, domain="P", orbits=orbits).formula
+        assert f.nv <= 16  # bound this exhaustive test
+        result = Counter()
+        for bits in itertools.product((False, True), repeat=f.nv):
+            if all(any(bits[abs(lit) - 1] == (lit > 0) for lit in row) for row in f.clauses):
+                result[bits[:6]] += 1  # project onto x, z
+        return result
+
+    zii = (0, 0, 0, 1, 0, 0)
+    izi = (0, 0, 0, 0, 1, 0)
+    iiz = (0, 0, 0, 0, 0, 1)
+    assert counts() == {zii: 2, izi: 3, iiz: 3}
+    cycle = orbits_from(code, [[1, 2, 0]])
+    assert counts(cycle) == {zii: 2}
 
 
 def test_xor_and_counter_small():
