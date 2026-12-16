@@ -129,6 +129,15 @@ since v commutes with every generator, (4) since v is nontrivial (section 2),
 uses existence), if any such v exists one exists that satisfies some `c_i`'s
 implications; set that `c_i` true and the others false. ∎
 
+**Counting caveat.** The reduction preserves existence. The sequential counter
+can admit multiple extensions of one Pauli. For `ZZI`, `IZZ`, domain P and W = 2,
+encoding v1 without roots gives 8 models projecting to 3 Paulis in 1 logical
+class modulo S. The multiplicities of `ZII`, `IZI` and `IIZ` are 2, 3 and 3.
+With the cyclic orbit root, 2 models project to 1 Pauli (`ZII`) in 1 class.
+To enumerate distinct Paulis, omit orbit roots and project onto the first 2n
+variables (x, z). Orbit pruning can remove individual Paulis.
+See `test_projection_and_orbit_roots` in `tests/test_sat.py`.
+
 So **UNSAT proves `d_domain >= W+1`.** hyqec-verify accepts UNSAT only if the
 vendored `drat-trim` (optionally followed by LRAT checking with `lrat-check`)
 reports `s VERIFIED` for a proof of the exact CNF bytes. Solver exit codes alone
