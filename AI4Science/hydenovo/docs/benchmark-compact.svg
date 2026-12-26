@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="475" viewBox="0 0 400 475" role="img" aria-labelledby="title desc">
+<title id="title">Computational pass rates at 200 attempts per target condition</title>
+<desc id="desc">HyDeNovo-1.0 and RFD4-Proteina High, respectively, in percent. Protein interface, backbone input: 32.0 and 19.3. Protein interface, all-atom input: 29.2 and 16.9. Ligand pocket, strict: 30.8 and 34.3. Ligand pocket, disco: 72.7 and 64.7. Catalytic scaffold, fixed ligands: 15.0 and 14.7. Duplex DNA, unfixed: 3.0 and 3.5. Duplex DNA, fixed: 2.0 and 2.2.</desc>
+<style>
+text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; font-variant-numeric: tabular-nums; }
+.paper { fill: #ffffff; }
+.ink { fill: #1f3042; }
+.soft { fill: #43566b; }
+.axis { fill: #627386; }
+.rule { fill: #c8d5de; }
+.grid { fill: #e4eaf0; }
+.model { fill: #206eb7; }
+.reference { fill: #90bebf; }
+@media (prefers-color-scheme: dark) {
+.paper { fill: #0d1117; }
+.ink { fill: #e1eaf3; }
+.soft { fill: #bfccda; }
+.axis { fill: #9cabbc; }
+.rule { fill: #445265; }
+.grid { fill: #263346; }
+.model { fill: #68b3ff; }
+.reference { fill: #79b9af; }
+}
+</style>
+<rect width="400" height="475" class="paper"/>
+<text x="4" y="20" text-anchor="start" font-size="15" font-weight="600" class="ink">Pass rate (%)</text>
+<rect x="4.00" y="36.00" width="13.00" height="11.00" rx="1" class="model"/>
+<text x="23" y="47" text-anchor="start" font-size="14" class="ink">HyDeNovo-1.0</text>
+<rect x="196.00" y="36.00" width="13.00" height="11.00" rx="1" class="reference"/>
+<text x="215" y="47" text-anchor="start" font-size="14" class="ink">RFD4-Proteina High</text>
+<g>
+<text x="4" y="81" text-anchor="start" font-size="15" font-weight="600" class="ink">Protein interface</text>
+<text x="4" y="111" text-anchor="start" font-size="14" class="soft">Backbone input</text>
+<rect x="121.00" y="95.00" width="75.42" height="10.00" rx="1" class="model"/>
+<text x="349" y="111" text-anchor="end" font-size="15" font-weight="600" class="ink">32.0</text>
+<rect x="121.00" y="108.00" width="45.53" height="10.00" rx="1" class="reference"/>
+<text x="394" y="111" text-anchor="end" font-size="15" class="soft">19.3</text>
+<text x="4" y="147" text-anchor="start" font-size="14" class="soft">All-atom input</text>
+<rect x="121.00" y="131.00" width="68.93" height="10.00" rx="1" class="model"/>
+<text x="349" y="147" text-anchor="end" font-size="15" font-weight="600" class="ink">29.2</text>
+<rect x="121.00" y="144.00" width="39.97" height="10.00" rx="1" class="reference"/>
+<text x="394" y="147" text-anchor="end" font-size="15" class="soft">16.9</text>
+</g>
+<rect x="4.00" y="163.00" width="392.00" height="1.10" class="rule"/>
+<g>
+<text x="4" y="190" text-anchor="start" font-size="15" font-weight="600" class="ink">Ligand pocket</text>
+<text x="4" y="220" text-anchor="start" font-size="14" class="soft">Strict</text>
+<rect x="121.00" y="204.00" width="72.76" height="10.00" rx="1" class="model"/>
+<text x="349" y="220" text-anchor="end" font-size="15" font-weight="600" class="ink">30.8</text>
+<rect x="121.00" y="217.00" width="80.91" height="10.00" rx="1" class="reference"/>
+<text x="394" y="220" text-anchor="end" font-size="15" class="soft">34.3</text>
+<text x="4" y="256" text-anchor="start" font-size="14" class="soft">DISCO</text>
+<rect x="121.00" y="240.00" width="171.67" height="10.00" rx="1" class="model"/>
+<text x="349" y="256" text-anchor="end" font-size="15" font-weight="600" class="ink">72.7</text>
+<rect x="121.00" y="253.00" width="152.62" height="10.00" rx="1" class="reference"/>
+<text x="394" y="256" text-anchor="end" font-size="15" class="soft">64.7</text>
+</g>
+<rect x="4.00" y="272.00" width="392.00" height="1.10" class="rule"/>
+<g>
+<text x="4" y="299" text-anchor="start" font-size="15" font-weight="600" class="ink">Catalytic scaffold</text>
+<text x="4" y="329" text-anchor="start" font-size="14" class="soft">Fixed ligands</text>
+<rect x="121.00" y="313.00" width="35.46" height="10.00" rx="1" class="model"/>
+<text x="349" y="329" text-anchor="end" font-size="15" font-weight="600" class="ink">15.0</text>
+<rect x="121.00" y="326.00" width="34.67" height="10.00" rx="1" class="reference"/>
+<text x="394" y="329" text-anchor="end" font-size="15" class="soft">14.7</text>
+</g>
+<rect x="4.00" y="345.00" width="392.00" height="1.10" class="rule"/>
+<g>
+<text x="4" y="372" text-anchor="start" font-size="15" font-weight="600" class="ink">Duplex DNA</text>
+<text x="4" y="402" text-anchor="start" font-size="14" class="soft">Unfixed</text>
+<rect x="121.00" y="386.00" width="7.08" height="10.00" rx="1" class="model"/>
+<text x="349" y="402" text-anchor="end" font-size="15" font-weight="600" class="ink">3.0</text>
+<rect x="121.00" y="399.00" width="8.26" height="10.00" rx="1" class="reference"/>
+<text x="394" y="402" text-anchor="end" font-size="15" class="soft">3.5</text>
+<text x="4" y="438" text-anchor="start" font-size="14" class="soft">Fixed</text>
+<rect x="121.00" y="422.00" width="4.72" height="10.00" rx="1" class="model"/>
+<text x="349" y="438" text-anchor="end" font-size="15" font-weight="600" class="ink">2.0</text>
+<rect x="121.00" y="435.00" width="5.11" height="10.00" rx="1" class="reference"/>
+<text x="394" y="438" text-anchor="end" font-size="15" class="soft">2.2</text>
+</g>
+</svg>
