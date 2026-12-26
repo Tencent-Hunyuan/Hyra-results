@@ -30,7 +30,7 @@ report.
 - **2026-12-01** · [HyFF V1.5](AI4Science/hyff/): Flash and Pro force fields for molecules and inorganic materials. Mol-Pro-V1.5 reaches a force MAE of 4.57 meV/Å at 15.5× the speed of DPA4-Pro. On [Matbench Discovery](https://arxiv.org/abs/2308.14920), Mat-Pro-V1.5 matches the top published model (CPS 0.938, self-evaluated) at 76× its MD speed.
 - **2026-11-26** · [HyProver](AI4Science/hyprover/): an agent workflow for pure mathematics.
 - **2026-11-20** · [HyEEG](AI4Science/hyeeg/): montage-agnostic EEG foundation models. Its three scales take the top three places on six frozen-probe benchmarks.
-- **2026-11-04** · [HyPDE](AI4Science/hypde/): a 323M-parameter 2D PDE foundation model. Zero-shot, it has lower one-step error than Walrus (1.29B) on 9 of 13 datasets.
+- **2026-11-04** - [HyPDE](AI4Science/hypde/): a 355.9M-parameter 2D PDE foundation model. Fine-tuned per dataset, it has lower one-step error than Walrus (1.29B) on 10 of 14 datasets.
 - **2026-11-03** · [hyqec](AI4Science/hyqec/): proves the exact distances of 165 of the 184 non-CSS codes on the qldpc-challenge board.
 - **2026-11-02** · [Hyra 2.0](https://hy.tencent.ai/research/hyra2) released, together with [HyCell](AI4Science/hycell/), [HyFF](AI4Science/hyff/), [HyInv](AI4Science/hyinv/), [HyPLM-Flash](AI4Science/hyplm_flash/) and new results on the conjectures of [Petty](AI4Science/petty_dimension_five/) and [Yau](AI4Science/yau_circle_action_conjecture/).
 
@@ -71,7 +71,7 @@ report.
 | [**HyPLM-Flash**](AI4Science/hyplm_flash/) | Protein language model | 650M | ProteinGym zero-shot ρ = 0.409, tied with ESM-2 650M. Embeds about 130k residues/s on one H20. |
 | [**HyInv**](AI4Science/hyinv/) | Protein inverse folding | 1.96M | ProteinMPNN-style design, fine-tuned with structure-reward reinforcement learning. Runs on CPU and GPU. |
 | [**HyCell**](AI4Science/hycell/) | Single-cell embeddings | 16.1M | Scores 0.735 on 7 held-out atlases, level with Stack (0.736, 218M). |
-| [**HyPDE**](AI4Science/hypde/) | 2D PDE foundation model | 323M | Lower one-step error than Walrus (1.29B) on 9 of 13 datasets, zero-shot. |
+| [**HyPDE**](AI4Science/hypde/) | 2D PDE foundation model | 355.9M | Lower one-step error than Walrus (1.29B) on 10 of 14 datasets, fine-tuned per dataset. |
 | [**HyEEG**](AI4Science/hyeeg/) | EEG foundation models | 3.25M – 25.2M | Top three places across 6 benchmarks (17 cross-subject tasks). |
 | [**HyDeNovo-1.0**](AI4Science/hydenovo/) | Biomolecular design | 471M (+28.5M SiteHead) | At least one design met the computational criteria in [167 of 168 target conditions](AI4Science/hydenovo/BENCHMARKS.md). |
 
