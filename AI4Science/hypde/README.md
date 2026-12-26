@@ -28,7 +28,7 @@ The following results reproduce Table 1 of the [HyPDE technical report](HyPDE_Te
 | TRL (2D) | 0.0831 | 0.1466 | 0.3393 | 0.4887 | 0.8648 | 0.7795 |
 | Viscoelastics | 0.0295 | 0.0279 | 0.0373 | 0.0661 | N/A | N/A |
 
-The geometric mean HyPDE/Walrus ratios are 0.83x for one-step, 0.58x for short, and 0.46x for late rollouts. For Viscoelastics, short covers only t=1-3 and late is unavailable. Fine-tuning studies for Gray-Scott, Discontinuous, and Maze use benchmark trajectories, so these are not independent holdout estimates. See the report's Table 1 caption and Section 3.2.
+The geometric mean HyPDE/Walrus ratios are 0.83x for one-step (lower on 11/14 datasets), 0.58x for short (11/14), and 0.46x for late rollouts (12/13).  For Viscoelastics, short covers only t=1-3 and late is unavailable. Fine-tuning studies for Gray-Scott, Discontinuous, and Maze use benchmark trajectories, so these are not independent holdout estimates. See the report's Table 1 caption and Section 3.2.
 
 ## Method
 
