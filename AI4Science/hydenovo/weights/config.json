@@ -1,0 +1,338 @@
+{
+  "model_name": "HyDeNovo-1.0",
+  "architecture": "NM2-PairFormer + Bio-VA-VAE",
+  "checkpoint_stage": "stage3c_ema_step250 + stage3b_vavae_w8a8 + sitehead_v15_unified",
+  "parameters": {
+    "flow": 213784564,
+    "bio_vavae": 257174161,
+    "total": 470958725,
+    "flow_tensors": 591,
+    "bio_vavae_tensors": 699,
+    "site_head": 28548100,
+    "site_head_tensors": 80
+  },
+  "weights": {
+    "flow": "flow.safetensors",
+    "bio_vavae": "bio_vavae.safetensors",
+    "func_vocab": "func_vocab.json",
+    "site_head": "sitehead_v15_unified.safetensors"
+  },
+  "nn": {
+    "name": "local_latents_transformer",
+    "output_parameterization": {
+      "bb_ca": "v",
+      "local_latents": "v"
+    },
+    "sequence_readout": {
+      "enabled": true,
+      "detach": true,
+      "num_classes": 147
+    },
+    "nlayers": 14,
+    "token_dim": 768,
+    "nheads": 12,
+    "parallel_mha_transition": false,
+    "token_type_emb_dim": 32,
+    "cath_emb_dim": 32,
+    "strict_feats": false,
+    "noise_align_chirality": true,
+    "noise_align_internal_coords": false,
+    "noise_align_chirality_translate": false,
+    "noise_align_internal_coords_translate": false,
+    "use_atom37_factory": true,
+    "feats_seq": [
+      "xt_bb_ca",
+      "xt_local_latents",
+      "token_type",
+      "sequence_probabilities",
+      "cond_a37coors_nm",
+      "cond_a37coors_internal_nm",
+      "rasa_binned",
+      "secondary_structure",
+      "hbond_modernized",
+      "pistack",
+      "pication",
+      "saltbridge",
+      "hydrophobic",
+      "metal_coord",
+      "na_ss_state",
+      "hotspot",
+      "atom_charge",
+      "atomic_element",
+      "coord_group_seq",
+      "chirality",
+      "chain_centroid_xyz"
+    ],
+    "feats_cond_seq": [
+      "time_emb_bb_ca",
+      "time_emb_local_latents",
+      "cath_code",
+      "recycle_remaining"
+    ],
+    "dim_cond": 256,
+    "idx_emb_dim": 256,
+    "t_emb_dim": 256,
+    "feats_pair_repr": [
+      "xt_bb_ca_pair_dists",
+      "bond_mask",
+      "bond_order",
+      "is_aromatic",
+      "index_group_pair",
+      "molecule_idx_pair",
+      "molecule_entity_pair",
+      "token_bond_path_length",
+      "canonical_polymer_ordering",
+      "na_ss_pair"
+    ],
+    "feats_pair_cond": [
+      "time_emb_bb_ca",
+      "time_emb_local_latents"
+    ],
+    "xt_pair_dist_dim": 30,
+    "xt_pair_dist_min": 0.1,
+    "xt_pair_dist_max": 3,
+    "seq_sep_dim": 64,
+    "pair_repr_dim": 384,
+    "update_pair_repr": true,
+    "update_pair_repr_every_n": 2,
+    "use_tri_mult": true,
+    "tri_mult_c": 256,
+    "tri_mult_bias": false,
+    "tri_mult_backend": "torch",
+    "recycle": {
+      "enabled": true,
+      "grad": "last",
+      "training_max_recycles": 9,
+      "condition_probability": 0.5
+    },
+    "checkpointing": "none",
+    "pair_write": "hadamard",
+    "use_qkln": true,
+    "attention_type": "torch",
+    "use_torch_compile": false,
+    "norm_type": "rmsnorm_torch_fused",
+    "nm": {
+      "zhead": {
+        "enabled": true,
+        "nbins": 40
+      },
+      "zread": {
+        "enabled": true,
+        "heads": 4,
+        "layers": "after_pair_update"
+      }
+    },
+    "hydenovo": {
+      "arch_mode": "nm2_pairformer",
+      "latent_interface": {
+        "enabled": true
+      },
+      "function": {
+        "enabled": true,
+        "vocab_size": 5120
+      }
+    }
+  },
+  "nn_ae": {
+    "name": "transformer_ae_aa_rna_dna_glycan_ncaa",
+    "latent_z_dim": 32,
+    "use_torch_compile": false,
+    "torch_compile_fullgraph": false,
+    "n_residue_types": 147,
+    "encoder": {
+      "nlayers": 12,
+      "token_dim": 768,
+      "nheads": 12,
+      "parallel_mha_transition": false,
+      "token_type_emb_dim": 32,
+      "strict_feats": false,
+      "feats_seq": [
+        "token_type",
+        "x1_a37coors_nm",
+        "x1_a37coors_nm_rel",
+        "chain_idx_seq",
+        "incident_bond_type_counts",
+        "atom37_element_charge_embedding"
+      ],
+      "feats_cond_seq": null,
+      "dim_cond": 128,
+      "idx_emb_dim": 128,
+      "feats_pair_repr": [
+        "token_bond_path_length",
+        "canonical_polymer_ordering",
+        "molecule_idx_pair",
+        "x1_bb_pair_dists_nm"
+      ],
+      "seq_sep_dim": 64,
+      "pair_repr_dim": 256,
+      "update_pair_repr": false,
+      "update_pair_repr_every_n": 3,
+      "use_tri_mult": false,
+      "use_attn_pair_bias": false,
+      "use_qkln": true,
+      "normalize_latent": false,
+      "latent_z_dim": 32,
+      "n_residue_types": 147
+    },
+    "decoder": {
+      "nlayers": 12,
+      "token_dim": 768,
+      "abs_coors": false,
+      "nheads": 12,
+      "token_type_emb_dim": 32,
+      "parallel_mha_transition": false,
+      "strict_feats": false,
+      "feats_seq": [
+        "ca_coors_nm",
+        "z_latent_seq",
+        "token_type",
+        "cond_residue_type"
+      ],
+      "feats_cond_seq": null,
+      "dim_cond": 128,
+      "idx_emb_dim": 128,
+      "feats_pair_repr": [
+        "token_bond_path_length",
+        "canonical_polymer_ordering",
+        "molecule_idx_pair",
+        "ca_coors_nm_pair_dists"
+      ],
+      "seq_sep_dim": 64,
+      "pair_repr_dim": 256,
+      "update_pair_repr": false,
+      "update_pair_repr_every_n": 3,
+      "use_tri_mult": false,
+      "use_attn_pair_bias": false,
+      "use_qkln": true,
+      "latent_z_dim": 32,
+      "n_residue_types": 147
+    }
+  },
+  "product_flowmatcher": {
+    "bb_ca": {
+      "zero_com_noise": true,
+      "guidance_enabled": true,
+      "dim": 3,
+      "stochastic_centering_mode": "x_0",
+      "stochastic_centering_scale": 0.2,
+      "stochastic_centering_scope": "per_group",
+      "stochastic_centering_group_keys": [
+        "molecule_iid"
+      ]
+    },
+    "local_latents": {
+      "zero_com_noise": false,
+      "guidance_enabled": true,
+      "dim": 32,
+      "stochastic_centering_mode": "none",
+      "stochastic_centering_scale": null
+    }
+  },
+  "generation": {
+    "n_recycle": 0,
+    "n_recycle_schedule": [
+      [
+        5,
+        6
+      ],
+      [
+        10,
+        5
+      ],
+      [
+        5,
+        4
+      ],
+      [
+        10,
+        3
+      ],
+      [
+        20,
+        2
+      ],
+      [
+        10,
+        1
+      ]
+    ],
+    "condition_on_recycle_remaining": true,
+    "val_set_name_override": null,
+    "args": {
+      "nsteps": 60,
+      "condition_decoder_on_sequence_prediction": true,
+      "guidance_w": 1.0,
+      "partial_trajectory_fraction_steps": null,
+      "partial_t_backbone": null,
+      "partial_t_latent": null,
+      "couple_partial_t": false,
+      "inverse_folding": false,
+      "inverse_folding_method": "resampled_forward_marginal",
+      "save_trajectory_every": 0,
+      "bb_ca_only_trajectories": true,
+      "dump_noisy_trajectories": false
+    },
+    "model": {
+      "bb_ca": {
+        "schedule": {
+          "mode": "log",
+          "p": 2.0,
+          "tail_steps": 16,
+          "tail_step_multiplier": 2
+        },
+        "gt": {
+          "mode": "1/t",
+          "p": 1.0,
+          "clamp_val": null
+        },
+        "simulation_step_params": {
+          "sampling_mode": "vf_tsr",
+          "sc_scale_noise": 1.0,
+          "t_lim_ode": 0.95,
+          "t_lim_ode_below": 0.02,
+          "center_every_step": false,
+          "tsr_k": 16.0,
+          "tsr_sigma": 3.0
+        }
+      },
+      "local_latents": {
+        "schedule": {
+          "mode": "power",
+          "p": 1.75,
+          "tail_steps": 16,
+          "tail_step_multiplier": 2
+        },
+        "gt": {
+          "mode": "tan",
+          "p": 1.0,
+          "clamp_val": null
+        },
+        "simulation_step_params": {
+          "sampling_mode": "vf_tsr",
+          "sc_scale_noise": 1.0,
+          "t_lim_ode": 0.95,
+          "t_lim_ode_below": 0.02,
+          "center_every_step": false,
+          "tsr_k": 4.0,
+          "tsr_sigma": 12.0
+        }
+      }
+    },
+    "compile_lengths": [
+      256,
+      320,
+      384,
+      448,
+      512,
+      560,
+      608
+    ]
+  },
+  "site_channels": [
+    "ppi_interface",
+    "ligand_pocket",
+    "nucleic_binding",
+    "metal_or_catalytic"
+  ],
+  "vocab_size": 5120
+}

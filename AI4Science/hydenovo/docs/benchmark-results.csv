@@ -1,0 +1,15 @@
+task,condition,method,targets,attempts_per_target,attempts,passes,pass_rate_pct,targets_with_pass,shared_ligand_cohort
+Protein interface,Backbone input,HyDeNovo-1.0,24,200,4800,1534,32.0,24,no
+Protein interface,Backbone input,RFD4-Proteina High,24,200,4800,926,19.3,22,no
+Protein interface,All-atom input,HyDeNovo-1.0,24,200,4800,1402,29.2,24,no
+Protein interface,All-atom input,RFD4-Proteina High,24,200,4800,813,16.9,21,no
+Ligand pocket,Strict,HyDeNovo-1.0,77,200,15400,4748,30.8,77,yes
+Ligand pocket,Strict,RFD4-Proteina High,77,200,15400,5280,34.3,77,yes
+Ligand pocket,DISCO,HyDeNovo-1.0,77,200,15400,11202,72.7,77,yes
+Ligand pocket,DISCO,RFD4-Proteina High,77,200,15400,9959,64.7,77,yes
+Catalytic scaffold,Fixed ligands,HyDeNovo-1.0,37,200,7400,1112,15.0,36,no
+Catalytic scaffold,Fixed ligands,RFD4-Proteina High,37,200,7400,1087,14.7,35,no
+Duplex DNA,Unfixed,HyDeNovo-1.0,3,200,600,18,3.0,3,no
+Duplex DNA,Unfixed,RFD4-Proteina High,3,200,600,21,3.5,3,no
+Duplex DNA,Fixed,HyDeNovo-1.0,3,200,600,12,2.0,3,no
+Duplex DNA,Fixed,RFD4-Proteina High,3,200,600,13,2.2,3,no

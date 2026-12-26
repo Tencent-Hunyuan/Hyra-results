@@ -39,6 +39,7 @@ models and tools it built. The folder names are stable, so links and
 | [`hycell/`](hycell/) | HyCell: single-cell embeddings (16.1M) |
 | [`hypde/`](hypde/) | HyPDE: 2D PDE foundation model (323M) |
 | [`hyeeg/`](hyeeg/) | HyEEG: EEG foundation models (3.25M – 25.2M) |
+| [`hydenovo/`](hydenovo/) | HyDeNovo-1.0 for biomolecular design · [Technical report](hydenovo/HyDeNovo_Technical_Report.pdf) |
 
 ## Tools
 

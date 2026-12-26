@@ -3,6 +3,10 @@
 Full release notes for every Hyra update, newest first. The repository
 [README](../README.md#news) shows one-line summaries.
 
+- **2026-12-26** · [HyDeNovo-1.0](../AI4Science/hydenovo/) jointly generates protein sequences and all-atom structures.
+  Across 33,600 attempts, at least one design met the computational criteria in 167 of 168 target conditions.
+  [Technical report](../AI4Science/hydenovo/HyDeNovo_Technical_Report.pdf) · [Benchmark results](../AI4Science/hydenovo/BENCHMARKS.md)
+
 - **2026-12-01**: 📐 **Results of benchmark HYM140.**
   The collection includes solutions to **52** open mathematical problems by
   Hy4 and **13** additional solutions and research assets by HyProver.

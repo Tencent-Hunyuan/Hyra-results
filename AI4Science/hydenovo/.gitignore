@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+build/
+dist/
+*.pt
+*.ckpt
+.pytest_cache/
+weights/flow.safetensors
+weights/bio_vavae.safetensors
+weights/sitehead_v15_unified.safetensors
+weights/*.part*
