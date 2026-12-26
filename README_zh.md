@@ -22,6 +22,7 @@
 
 ## 动态
 
+- **2026-12-26** · [HyDeNovo-1.0](AI4Science/hydenovo/)：4.71 亿参数统一全原子生物分子设计模型，联合生成蛋白质序列与全原子结构，覆盖单体、蛋白界面、小分子口袋、催化支架与核酸结合。在 168 个目标条件中覆盖 167 个；在蛋白界面设计上，骨架输入与全原子输入通过率分别达 32.0% 与 29.2%（对比 RFD4-Proteina High 的 19.3% 与 16.9%）。
 - **2026-12-01** · [Results of benchmark HYM140](AI4Science/Results%20of%20benchmark%20HYM140/)收录 Hy4 解答的 52 道开放数学题，以及 HyProver 另外 13 道题的解答和研究资产。[Hy4 轨迹](https://github.com/Tencent-Hunyuan/Hyra-results/releases/tag/hym140-hy4-trajectories)包含全部 416 轮。
 - **2026-12-01** · [HyFF V1.5](AI4Science/hyff/)：面向分子与无机材料的 Flash / Pro 力场。Mol-Pro-V1.5 力误差 4.57 meV/Å，速度为 DPA4-Pro 的 15.5 倍；在 [Matbench Discovery](https://arxiv.org/abs/2308.14920) 上，Mat-Pro-V1.5 与已发表的最佳模型持平（CPS 0.938，自评），MD 速度为其 76 倍。
 - **2026-11-26** · [HyProver](AI4Science/hyprover/)：面向纯数学的智能体工作流。
@@ -68,6 +69,7 @@
 | [**HyCell**](AI4Science/hycell/) | 单细胞表征 | 16.1M | 在 7 个未参与预训练的图谱上得分 0.735，与 Stack（0.736，218M）持平。 |
 | [**HyPDE**](AI4Science/hypde/) | 二维 PDE 基础模型 | 323M | 零样本单步误差在 13 个数据集中的 9 个上低于 Walrus（1.29B）。 |
 | [**HyEEG**](AI4Science/hyeeg/) | 脑电基础模型 | 3.25M – 25.2M | 在 6 个基准（17 个跨被试任务）上包揽前三。 |
+| [**HyDeNovo-1.0**](AI4Science/hydenovo/) | 全原子生物分子设计 | 471M（+28.5M SiteHead） | 联合生成序列与全原子结构，覆盖单体、蛋白界面、配体口袋、催化支架与核酸；168 个目标条件覆盖 167 个，蛋白界面通过率较 RFD4-Proteina High 提升 12.7（骨架）/ 12.3（全原子）个百分点。 |
 
 ## 基准纪录
 
@@ -109,7 +111,7 @@
 ```text
 Hyra-results/
 ├── AI4Science/          # 数学、科学纪录、模型与工具
-│   ├── hyff/ hyplm_flash/ hyinv/ hycell/ hypde/ hyeeg/   # 开源模型（可 pip 安装）
+│   ├── hyff/ hyplm_flash/ hyinv/ hycell/ hypde/ hyeeg/ hydenovo/   # 开源模型（可 pip 安装）
 │   ├── hyqec/ hyprover/                                  # 科研工具
 │   └── <task>/          # 每项数学成果或基准纪录一个目录
 ├── AI4AI/               # AI for AI：训练 speedrun 与 GPU 算子

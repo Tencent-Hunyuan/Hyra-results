@@ -1,0 +1,246 @@
+{
+  "provenance": {
+    "device": "NVIDIA H20",
+    "torch": "2.7.1",
+    "triton": "3.3.1",
+    "source": "HyDeNovo-1.5 optimization run, 2026-12-19",
+    "decoder_ckpt": "hydenovo_vavae_s3b_dec_sr_w8a8-ema.ckpt",
+    "note": "Verbatim values transcribed from the 2026-12-19 measurement run; re-run `python -m hydenovo bench` on your own hardware before quoting latencies."
+  },
+  "int8_w8a8_decoder": {
+    "quant_info": {
+      "mode": "fast_int8_w8a8_int_mm",
+      "replaced_linears": 136,
+      "skipped_linears": 4,
+      "replaced_params": 127598592,
+      "include_encoder": false
+    },
+    "decoder_weight_mib": {
+      "bf16": 488.9,
+      "fast_int8_w8a8": 124.54,
+      "reduction_pct": 74.53
+    },
+    "latency": [
+      {
+        "length": 100,
+        "batch_size": 4,
+        "bf16_eager_ms": 13.22,
+        "fake_w8a8_eager_ms": 33.48,
+        "fast_int8_eager_ms": 21.31,
+        "bf16_compile_ms": 5.27,
+        "fast_int8_compile_ms": 8.61,
+        "fake_vs_bf16_ratio": 2.534,
+        "fast_compile_vs_bf16_eager_ratio": 0.652,
+        "fast_compile_vs_bf16_compile_ratio": 1.635,
+        "fast_compile_vs_fake_speedup": 3.89,
+        "bf16_peak_mib": 5206.3,
+        "fast_peak_mib": 5213.2
+      },
+      {
+        "length": 200,
+        "batch_size": 4,
+        "bf16_eager_ms": 13.77,
+        "fake_w8a8_eager_ms": 35.34,
+        "fast_int8_eager_ms": 21.67,
+        "bf16_compile_ms": 5.21,
+        "fast_int8_compile_ms": 6.1,
+        "fake_vs_bf16_ratio": 2.566,
+        "fast_compile_vs_bf16_eager_ratio": 0.443,
+        "fast_compile_vs_bf16_compile_ratio": 1.171,
+        "fast_compile_vs_fake_speedup": 5.79,
+        "bf16_peak_mib": 5219.9,
+        "fast_peak_mib": 5236.6
+      },
+      {
+        "length": 400,
+        "batch_size": 4,
+        "bf16_eager_ms": 13.96,
+        "fake_w8a8_eager_ms": 36.19,
+        "fast_int8_eager_ms": 21.88,
+        "bf16_compile_ms": 7.47,
+        "fast_int8_compile_ms": 9.66,
+        "fake_vs_bf16_ratio": 2.592,
+        "fast_compile_vs_bf16_eager_ratio": 0.692,
+        "fast_compile_vs_bf16_compile_ratio": 1.293,
+        "fast_compile_vs_fake_speedup": 3.75,
+        "bf16_peak_mib": 5256.8,
+        "fast_peak_mib": 5284.2
+      },
+      {
+        "length": 600,
+        "batch_size": 4,
+        "bf16_eager_ms": 18.52,
+        "fake_w8a8_eager_ms": 35.73,
+        "fast_int8_eager_ms": 21.98,
+        "bf16_compile_ms": 10.39,
+        "fast_int8_compile_ms": 12.78,
+        "fake_vs_bf16_ratio": 1.93,
+        "fast_compile_vs_bf16_eager_ratio": 0.69,
+        "fast_compile_vs_bf16_compile_ratio": 1.23,
+        "fast_compile_vs_fake_speedup": 2.8,
+        "bf16_peak_mib": 5313.0,
+        "fast_peak_mib": 5335.0
+      },
+      {
+        "length": 800,
+        "batch_size": 2,
+        "bf16_eager_ms": 14.42,
+        "fake_w8a8_eager_ms": 35.63,
+        "fast_int8_eager_ms": 21.84,
+        "bf16_compile_ms": 8.07,
+        "fast_int8_compile_ms": 10.49,
+        "fake_vs_bf16_ratio": 2.472,
+        "fast_compile_vs_bf16_eager_ratio": 0.728,
+        "fast_compile_vs_bf16_compile_ratio": 1.301,
+        "fast_compile_vs_fake_speedup": 3.4,
+        "bf16_peak_mib": 5287.6,
+        "fast_peak_mib": 5302.1
+      },
+      {
+        "length": 1000,
+        "batch_size": 2,
+        "bf16_eager_ms": 18.85,
+        "fake_w8a8_eager_ms": 33.61,
+        "fast_int8_eager_ms": 21.24,
+        "bf16_compile_ms": 10.59,
+        "fast_int8_compile_ms": 12.84,
+        "fake_vs_bf16_ratio": 1.783,
+        "fast_compile_vs_bf16_eager_ratio": 0.681,
+        "fast_compile_vs_bf16_compile_ratio": 1.213,
+        "fast_compile_vs_fake_speedup": 2.62,
+        "bf16_peak_mib": 5332.0,
+        "fast_peak_mib": 5350.1
+      }
+    ],
+    "accuracy_parity": [
+      {
+        "length": 100,
+        "coord_rmsd_fast_vs_fake_A": 0.00381,
+        "coord_rmsd_fast_vs_bf16_A": 0.00351,
+        "seq_agree_fast_vs_fake": 1.0,
+        "seq_agree_fast_vs_bf16": 1.0
+      },
+      {
+        "length": 200,
+        "coord_rmsd_fast_vs_fake_A": 0.00389,
+        "coord_rmsd_fast_vs_bf16_A": 0.00361,
+        "seq_agree_fast_vs_fake": 1.0,
+        "seq_agree_fast_vs_bf16": 1.0
+      },
+      {
+        "length": 400,
+        "coord_rmsd_fast_vs_fake_A": 0.01163,
+        "coord_rmsd_fast_vs_bf16_A": 0.01149,
+        "seq_agree_fast_vs_fake": 1.0,
+        "seq_agree_fast_vs_bf16": 1.0
+      },
+      {
+        "length": 600,
+        "coord_rmsd_fast_vs_fake_A": 0.00472,
+        "coord_rmsd_fast_vs_bf16_A": 0.00471,
+        "seq_agree_fast_vs_fake": 1.0,
+        "seq_agree_fast_vs_bf16": 1.0
+      },
+      {
+        "length": 800,
+        "coord_rmsd_fast_vs_fake_A": 0.00577,
+        "coord_rmsd_fast_vs_bf16_A": 0.00529,
+        "seq_agree_fast_vs_fake": 1.0,
+        "seq_agree_fast_vs_bf16": 1.0
+      },
+      {
+        "length": 1000,
+        "coord_rmsd_fast_vs_fake_A": 0.00591,
+        "coord_rmsd_fast_vs_bf16_A": 0.00561,
+        "seq_agree_fast_vs_fake": 1.0,
+        "seq_agree_fast_vs_bf16": 1.0
+      }
+    ],
+    "honest_caveat": "Fast INT8 beats the fake-quant path it replaces (2.62x-5.79x) and BF16 eager (0.44x-0.73x), but is still 1.17x-1.64x slower than compiled BF16 at these sizes."
+  },
+  "sitehead_v15": {
+    "n_test_complexes": 170,
+    "bit_exact_trunk_invariance_max_diff": 0.0,
+    "selected_arm": "unf2_p050_d025_s0",
+    "arms": {
+      "released_baseline": {
+        "holo_macro": 0.9994,
+        "apo_macro": 0.5477,
+        "apo": {
+          "ppi_interface": 0.4415,
+          "ligand_pocket": 0.5135,
+          "nucleic_binding": 0.688,
+          "macro": 0.5477
+        },
+        "decoy_true_macro": 0.5306,
+        "decoy_misfire_macro": 0.9208,
+        "n_complexes": 170
+      },
+      "unf2_p050_d025_s0": {
+        "holo_macro": 0.9974,
+        "apo_macro": 0.8275,
+        "apo": {
+          "ppi_interface": 0.9142,
+          "ligand_pocket": 0.6423,
+          "nucleic_binding": 0.926,
+          "macro": 0.8275
+        },
+        "decoy_true_macro": 0.8059,
+        "decoy_misfire_macro": 0.5112,
+        "n_complexes": 170
+      },
+      "unf2_p050_d025_s1": {
+        "holo_macro": 0.9964,
+        "apo_macro": 0.8209,
+        "apo": {
+          "ppi_interface": 0.9164,
+          "ligand_pocket": 0.6234,
+          "nucleic_binding": 0.9228,
+          "macro": 0.8209
+        },
+        "decoy_true_macro": 0.804,
+        "decoy_misfire_macro": 0.5182,
+        "n_complexes": 170
+      },
+      "sitehead_v15_unified_soup": {
+        "holo_macro": 0.9974,
+        "apo_macro": 0.8213,
+        "apo": {
+          "ppi_interface": 0.9155,
+          "ligand_pocket": 0.6251,
+          "nucleic_binding": 0.9234,
+          "macro": 0.8213
+        },
+        "decoy_true_macro": 0.8035,
+        "decoy_misfire_macro": 0.5354,
+        "n_complexes": 170
+      },
+      "sitehead_v15_p050_soup": {
+        "holo_macro": 0.9992,
+        "apo_macro": 0.8219,
+        "apo": {
+          "ppi_interface": 0.913,
+          "ligand_pocket": 0.63,
+          "nucleic_binding": 0.9228,
+          "macro": 0.8219
+        },
+        "decoy_true_macro": 0.7223,
+        "decoy_misfire_macro": 0.8472,
+        "n_complexes": 170
+      },
+      "sitehead_v15_apo_soup": {
+        "holo_macro": 0.6209,
+        "apo_macro": 0.8368,
+        "apo": {
+          "ppi_interface": 0.9193,
+          "ligand_pocket": 0.6675,
+          "nucleic_binding": 0.9236,
+          "macro": 0.8368
+        },
+        "decoy_true_macro": 0.8102,
+        "decoy_misfire_macro": 0.4166,
+        "n_complexes": 170
+      }
+    }
+  }
+}

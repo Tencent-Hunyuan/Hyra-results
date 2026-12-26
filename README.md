@@ -25,6 +25,7 @@ report.
 
 ## News
 
+- **2026-12-26** · [HyDeNovo-1.0](AI4Science/hydenovo/): a 471M-parameter unified all-atom biomolecular design model generating protein sequences and structures jointly across monomers, protein interfaces, ligand pockets, catalytic scaffolds and nucleic acids. Met computational criteria in 167 of 168 target conditions (32.0% vs 19.3% on backbone protein interfaces and 29.2% vs 16.9% on all-atom protein interfaces against RFD4-Proteina High).
 - **2026-12-01** · [Results of benchmark HYM140](AI4Science/Results%20of%20benchmark%20HYM140/) brings together 52 Hy4 solutions and 13 additional solutions and research assets by HyProver. The [Hy4 trajectory release](https://github.com/Tencent-Hunyuan/Hyra-results/releases/tag/hym140-hy4-trajectories) includes all 416 runs.
 - **2026-12-01** · [HyFF V1.5](AI4Science/hyff/): Flash and Pro force fields for molecules and inorganic materials. Mol-Pro-V1.5 reaches a force MAE of 4.57 meV/Å at 15.5× the speed of DPA4-Pro. On [Matbench Discovery](https://arxiv.org/abs/2308.14920), Mat-Pro-V1.5 matches the top published model (CPS 0.938, self-evaluated) at 76× its MD speed.
 - **2026-11-26** · [HyProver](AI4Science/hyprover/): an agent workflow for pure mathematics.
@@ -72,6 +73,7 @@ report.
 | [**HyCell**](AI4Science/hycell/) | Single-cell embeddings | 16.1M | Scores 0.735 on 7 held-out atlases, level with Stack (0.736, 218M). |
 | [**HyPDE**](AI4Science/hypde/) | 2D PDE foundation model | 323M | Lower one-step error than Walrus (1.29B) on 9 of 13 datasets, zero-shot. |
 | [**HyEEG**](AI4Science/hyeeg/) | EEG foundation models | 3.25M – 25.2M | Top three places across 6 benchmarks (17 cross-subject tasks). |
+| [**HyDeNovo-1.0**](AI4Science/hydenovo/) | All-atom biomolecular design | 471M (+28.5M SiteHead) | Joint sequence–structure generation across monomers, protein interfaces, ligand pockets, catalytic scaffolds and DNA/RNA. Passes 167/168 target conditions; outperforms RFD4-Proteina High by +12.7 pp (backbone) and +12.3 pp (all-atom) on protein interfaces. |
 
 ## Benchmark records
 
@@ -117,7 +119,7 @@ a five-part [arrangement of 望春風](AI4Fun/music/), and procedural Blender mo
 ```text
 Hyra-results/
 ├── AI4Science/          # mathematics, scientific records, models and tools
-│   ├── hyff/ hyplm_flash/ hyinv/ hycell/ hypde/ hyeeg/   # open models (pip-installable)
+│   ├── hyff/ hyplm_flash/ hyinv/ hycell/ hypde/ hyeeg/ hydenovo/   # open models (pip-installable)
 │   ├── hyqec/ hyprover/                                  # research tools
 │   └── <task>/          # one folder per mathematical result or benchmark record
 ├── AI4AI/               # AI-for-AI: training speedruns and GPU kernels

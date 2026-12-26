@@ -3,6 +3,23 @@
 Full release notes for every Hyra update, newest first. The repository
 [README](../README.md#news) shows one-line summaries.
 
+- **2026-12-26**: 🧬 **HyDeNovo-1.0, a unified all-atom biomolecular design model, released with weights and standalone inference code.**
+  **HyDeNovo-1.0** (471M core parameters: 213.8M NM2-PairFormer flow trunk +
+  257.2M Bio-VA-VAE all-atom encoder/decoder, plus an optional 28.5M
+  zero-regression `SiteHead-v1.5` side branch) jointly generates protein
+  sequences and all-atom coordinates across de novo monomers, protein–protein
+  interfaces, motif scaffolding, small-molecule ligand pockets, catalytic
+  scaffolds, nucleic-acid binders, function-guided CFG, inverse folding, and
+  partial diffusion. Across 168 target conditions (33,600 attempts at 200
+  attempts per condition), HyDeNovo-1.0 achieved at least one passing design in
+  **167 / 168** conditions, outperforming RFD4-Proteina High on protein
+  interfaces (**32.0%** vs **19.3%**, +12.7 pp with backbone input; **29.2%**
+  vs **16.9%**, +12.3 pp with all-atom input; 24/24 targets covered in both)
+  and on ligand pockets under DISCO (**72.7%** vs **64.7%**, +8.1 pp).
+  Standalone `hydenovo` package, benchmarks, model card and weights
+  ([`hydenovo-weights`](https://github.com/Tencent-Hunyuan/Hyra-results/releases/tag/hydenovo-weights)):
+  **[`AI4Science/hydenovo/`](../AI4Science/hydenovo/)**.
+
 - **2026-12-01**: 📐 **Results of benchmark HYM140.**
   The collection includes solutions to **52** open mathematical problems by
   Hy4 and **13** additional solutions and research assets by HyProver.
