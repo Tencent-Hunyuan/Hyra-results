@@ -11,16 +11,16 @@ HyDeNovo-1.0 is a general-purpose model for biomolecular design. It jointly gene
 
 ## Computational benchmark
 
-HyDeNovo-1.0 produced at least one passing design in **167 of 168 target conditions**. We evaluated 33,600 designs per method on the RFD4-Proteina benchmark, with 200 attempts per condition.
+We evaluated 33,600 HyDeNovo-1.0 designs using AlphaFold 3 (AF3). Each target condition contributed 200 attempts. At least one design passed in **167 of 168 conditions**. HyDeNovo-1.0 covered all 24 protein targets with both backbone and all-atom inputs.
 
 <picture>
   <source media="(max-width: 720px)" srcset="docs/benchmark-compact.svg">
-  <img width="100%" src="docs/benchmark-overview.svg" alt="Computational pass rates for HyDeNovo-1.0 and RFD4-Proteina High. The largest gains were at protein interfaces, with pass rates of 32.0% versus 19.3% for backbone inputs and 29.2% versus 16.9% for all-atom inputs.">
+  <img width="100%" src="docs/benchmark-overview.svg" alt="AF3 pass rates for HyDeNovo-1.0 and RFD4-Proteina High. With backbone inputs, 32.0% and 19.3% passed. With all-atom inputs, 29.2% and 16.9% passed.">
 </picture>
 
-<sub>Strict and DISCO use the same ligand designs. DNA results cover three duplexes. <a href="BENCHMARKS.md#paired-differences">Statistical comparisons</a></sub>
+<sub>Strict and DISCO score the same 15,400 designs per method. DNA results cover three duplexes. <a href="BENCHMARKS.md#paired-differences">Statistical comparisons</a></sub>
 
-Pass rates measure agreement with predicted structures. Binding, selectivity and catalytic activity require experimental validation.
+AF3 pass rates measure how often a design met its task’s computational criteria. Binding, selectivity and catalytic activity require experimental validation.
 
 ## Resources
 

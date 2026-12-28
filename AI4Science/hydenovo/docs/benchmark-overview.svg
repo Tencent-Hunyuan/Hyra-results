@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1040" height="396" viewBox="0 0 1040 396" role="img" aria-labelledby="title desc">
-<title id="title">Computational pass rates at 200 attempts per target condition</title>
-<desc id="desc">HyDeNovo-1.0 and RFD4-Proteina High, respectively, in percent. Protein interface, backbone input: 32.0 and 19.3. Protein interface, all-atom input: 29.2 and 16.9. Ligand pocket, strict: 30.8 and 34.3. Ligand pocket, disco: 72.7 and 64.7. Catalytic scaffold, fixed ligands: 15.0 and 14.7. Duplex DNA, unfixed: 3.0 and 3.5. Duplex DNA, fixed: 2.0 and 2.2.</desc>
+<title id="title">AF3-based computational pass rates at 200 attempts per target condition</title>
+<desc id="desc">HyDeNovo-1.0 and RFD4-Proteina High, respectively, in percent. Protein interface, backbone input: 32.0 and 19.3. Protein interface, all-atom input: 29.2 and 16.9. Ligand pocket, unfixed coordinates, strict: 30.8 and 34.3. Ligand pocket, unfixed coordinates, DISCO: 72.7 and 64.7. Catalytic scaffold, fixed ligands: 15.0 and 14.7. Duplex DNA, unfixed: 3.0 and 3.5. Duplex DNA, fixed: 2.0 and 2.2.</desc>
 <style>
 text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; font-variant-numeric: tabular-nums; }
 .paper { fill: #ffffff; }
@@ -23,7 +23,7 @@ text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Ar
 }
 </style>
 <rect width="1040" height="396" class="paper"/>
-<text x="7" y="27" text-anchor="start" font-size="18" font-weight="600" class="soft">Pass rate (%)</text>
+<text x="7" y="27" text-anchor="start" font-size="18" font-weight="600" class="soft">AF3 pass rate (%)</text>
 <rect x="181.00" y="257.00" width="854.00" height="1.40" class="rule"/>
 <text x="164" y="263" text-anchor="end" font-size="16" class="axis">0</text>
 <rect x="181.00" y="210.00" width="854.00" height="1.00" class="grid"/>
@@ -49,7 +49,7 @@ text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Ar
 <text x="345" y="372" text-anchor="middle" font-size="20" class="soft">16.9</text>
 </g>
 <g>
-<text x="530.5" y="27" text-anchor="middle" font-size="18" font-weight="600" class="ink">Ligand pocket</text>
+<text x="530.5" y="27" text-anchor="middle" font-size="18" font-weight="600" class="ink">Ligand pocket (unfixed)</text>
 <rect x="422.00" y="44.00" width="217.00" height="1.50" class="rule"/>
 <text x="476" y="285" text-anchor="middle" font-size="17" class="soft">Strict</text>
 <rect x="439.00" y="184.55" width="35.00" height="72.45" rx="1.4" class="model"/>
