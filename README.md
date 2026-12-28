@@ -25,6 +25,7 @@ report.
 
 ## News
 
+- **2026-12-28** · [FFDist](AI4Science/ffdist/): next-generation upgrade of [hyqec](AI4Science/hyqec/) unifying static stabilizer codes, multi-round noisy quantum circuits, and classical LDPC codes with Lean 4 formally verified checkers (217 `leanchecker`-verified modules). Certifies 181 stabilizer codes up to `[[485,97,25]]` and `[[568,143,22]]`, raises 12-round gross-code memory distance from 10 to optimal 11, certifies two-gross distance 16, and exposes overlooked weight-8 faults in distributed CNOT and teleportation protocols.
 - **2026-12-26** · [HyDeNovo-1.0](AI4Science/hydenovo/) jointly generates protein sequences and all-atom structures. [Technical report](AI4Science/hydenovo/HyDeNovo_Technical_Report.pdf)
 - **2026-12-01** · [Results of benchmark HYM140](AI4Science/Results%20of%20benchmark%20HYM140/) brings together 52 Hy4 solutions and 13 additional solutions and research assets by HyProver. The [Hy4 trajectory release](https://github.com/Tencent-Hunyuan/Hyra-results/releases/tag/hym140-hy4-trajectories) includes all 416 runs.
 - **2026-12-01** · [HyFF V1.5](AI4Science/hyff/): Flash and Pro force fields for molecules and inorganic materials. Mol-Pro-V1.5 reaches a force MAE of 4.57 meV/Å at 15.5× the speed of DPA4-Pro. On [Matbench Discovery](https://arxiv.org/abs/2308.14920), Mat-Pro-V1.5 matches the top published model (CPS 0.938, self-evaluated) at 76× its MD speed.
@@ -104,6 +105,7 @@ entries may start from Hyra's published solutions.
 
 | Tool | What it does | Highlight |
 |---|---|---|
+| [**FFDist**](AI4Science/ffdist/) | Unified exact distance framework and Lean 4-verified checker suite for quantum codes, noisy multi-round circuits, and classical LDPC codes (successor to `hyqec`) | Certifies **181** stabilizer codes up to `[[485,97,25]]` (1.614 PB streamed) and `[[568,143,22]]`; raises 12-round gross-code memory distance to optimal **11**; certifies two-gross memory distance **16**; tightens distributed BB CNOT & teleportation to exact **8**. Seven compiled checkers backed by **217** `leanchecker`-verified modules. |
 | [**hyqec**](AI4Science/hyqec/) | Prover plus an independent checker for exact distances of quantum stabilizer codes | Exact distance for **165 / 184** non-CSS codes on the qldpc-challenge board, against 0 before. Includes `[[452,115,18]]`, certified over 124.6 billion search nodes. |
 | [**HyProver**](AI4Science/hyprover/) | Multi-agent workflow for pure mathematics | Explores proof routes and proposes intermediate conjectures. Proofs are checked by independent review before they enter a shared notebook, which tracks their dependencies. |
 
@@ -120,7 +122,7 @@ a five-part [arrangement of 望春風](AI4Fun/music/), and procedural Blender mo
 Hyra-results/
 ├── AI4Science/          # mathematics, scientific records, models and tools
 │   ├── hyff/ hyplm_flash/ hyinv/ hycell/ hypde/ hyeeg/ hydenovo/   # open models (pip-installable)
-│   ├── hyqec/ hyprover/                                  # research tools
+│   ├── ffdist/ hyqec/ hyprover/                          # research tools
 │   └── <task>/          # one folder per mathematical result or benchmark record
 ├── AI4AI/               # AI-for-AI: training speedruns and GPU kernels
 ├── AI4Fun/              # creative and game-playing demos

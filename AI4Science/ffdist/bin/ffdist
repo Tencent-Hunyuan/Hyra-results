@@ -1,0 +1,81 @@
+#!/usr/bin/env python3
+"""Unified CLI dispatcher for all seven Lean 4 FFDist distance checkers."""
+from __future__ import annotations
+
+import os
+from pathlib import Path
+import sys
+
+ROOT = Path(__file__).resolve().parent.parent
+BIN_DIR = ROOT / 'lean' / '.lake' / 'build' / 'bin'
+
+ROUTES = {
+    'direct': (
+        'ffdist-direct',
+        'CDLT2 / CDLC1',
+        'Direct single-level circuit and classical LDPC streaming checker',
+    ),
+    'direct-q': (
+        'ffdist-direct-q',
+        'CIRCUIT_Q',
+        'Direct single-level quotient-leaf circuit checker',
+    ),
+    'code-fast': (
+        'ffdist-code-fast',
+        'CODE_V1',
+        'Stabilizer and CSS code checker with P6 unrolled kernel',
+    ),
+    'code-q': (
+        'ffdist-code-q',
+        'CODE_Q_FRAMED / TL1S',
+        'Stabilizer and CSS code quotient-leaf and streaming checker',
+    ),
+    'pl-fast': (
+        'ffdist-pl-fast',
+        'TL2_L1 / TL2_L2',
+        'Two-level projection-lifting checker with P6 unrolled kernel',
+    ),
+    'pl-q': (
+        'ffdist-pl-q',
+        'TL2_Q',
+        'Two-level projection-lifting quotient-leaf checker',
+    ),
+    'pl-compact': (
+        'ffdist-pl-compact',
+        'V3B1',
+        'Two-level projection-lifting compact bit-packed (Fast32) checker',
+    ),
+}
+
+
+def print_usage() -> None:
+    print('Usage: ffdist <mode> [args...]')
+    print('       ffdist list')
+    print()
+    print('Checker modes:')
+    for sub, (binary, fmt, desc) in ROUTES.items():
+        exists = 'OK' if (BIN_DIR / binary).is_file() else 'MISSING'
+        print(f'  {sub:<11} [{exists:<7}] ({fmt:<20}) -> {binary}: {desc}')
+
+
+def main(argv: list[str]) -> int:
+    if len(argv) < 2 or argv[1] in ('-h', '--help', 'help', 'list'):
+        print_usage()
+        return 0
+    sub = argv[1]
+    if sub not in ROUTES:
+        print(f'Unknown mode: {argv[1]!r}\n', file=sys.stderr)
+        print_usage()
+        return 2
+    binary = BIN_DIR / ROUTES[sub][0]
+    if not binary.is_file():
+        print(
+            f'Binary not built yet: {binary}\nRun `make lean` from {ROOT}.',
+            file=sys.stderr,
+        )
+        return 127
+    os.execv(str(binary), [str(binary), *argv[2:]])
+
+
+if __name__ == '__main__':
+    raise SystemExit(main(sys.argv))

@@ -3,6 +3,24 @@
 Full release notes for every Hyra update, newest first. The repository
 [README](../README.md#news) shows one-line summaries.
 
+- **2026-12-28**: 🔐 **FFDist released: fast and Lean 4-verified distance determination for quantum codes and circuits (upgraded successor to `hyqec`).**
+  **FFDist** unifies static non-CSS/CSS stabilizer codes, noisy multi-round
+  quantum circuits, and classical QC-LDPC codes (including certified puncturing)
+  into one binary check-and-observable matrix framework, introduces
+  project-and-lift two-stage circuit search, and backs lower bounds with seven
+  compiled Lean 4 checkers (52 Mathlib-free checker modules + 165 proof modules,
+  all verified by standalone `leanchecker` with zero `sorry` and standard axioms
+  only). Highlights include **181** Lean-certified stabilizer codes up to
+  `[[485,97,25]]` (1.614 PB GPU-streamed trace) and `[[568,143,22]]`, CNOT
+  reordering raising the 12-round `[[144,12,12]]` gross-code memory circuit
+  distance from **10 to optimal 11**, streamed Lean certification of exact
+  distance **16** for the 18-round `[[288,12,18]]` two-gross memory, distance
+  **9 → 10** optimization of a gross-code logical-$X$ measurement, and exact
+  weight-**8** faults lowering published heuristic bounds (9 and 10) on
+  distributed CNOT and logical teleportation across 90-qubit BB blocks. Code,
+  proofs, producers, adapters, and offline test suite:
+  **[`AI4Science/ffdist/`](../AI4Science/ffdist/)**.
+
 - **2026-12-26** · [HyDeNovo-1.0](../AI4Science/hydenovo/) jointly generates protein sequences and all-atom structures.
   Across 33,600 attempts, at least one design met the computational criteria in 167 of 168 target conditions.
   [Technical report](../AI4Science/hydenovo/HyDeNovo_Technical_Report.pdf) · [Benchmark results](../AI4Science/hydenovo/BENCHMARKS.md)

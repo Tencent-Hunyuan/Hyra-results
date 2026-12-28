@@ -1,0 +1,274 @@
+/- Scalar S2..S5 replay. Each packed mask row is cached once per leaf. -/
+import V3Fast32Slack
+
+namespace CDCert.V3.Fast32
+
+/-- Inlining the continuation removes closure allocation in the scalar scans. -/
+@[inline] def chkThen (cov D : UInt32) (par : UInt8) (next : UInt8 → UInt8) : UInt8 :=
+  let x := cov &&& D
+  if x == 0 then next par else if x == D then next (par ^^^ 1) else 2
+
+@[inline] def chkSkip (skip j : Nat) (cov D : UInt32) (par : UInt8)
+    (next : UInt8 → UInt8) : UInt8 :=
+  if j == skip then next par else chkThen cov D par next
+
+@[inline] def scan2Reg (skip : Nat) (c0 c1 D0 D1 : UInt32) : UInt8 :=
+  chkSkip skip 0 c0 D0 0 (fun par0 =>
+  chkSkip skip 1 c1 D1 par0 (fun par1 =>
+  par1))
+
+def steps2Reg {m : Nat} (s : State m) (data : ByteArray) (width : Nat)
+    (r0 r1 : Vec UInt32 m) (td : Fin m) : Nat → Nat → UInt32 → UInt32 → Bool
+  | 0, _, D0, D1 =>
+    (D0 == 0 || D1 == 0) ||
+      let par := scan2Reg 2 (r0.get td.val td.isLt) (r1.get td.val td.isLt) D0 D1
+      par != 2 && par != (if oddAt s td.val then 1 else 0)
+  | left + 1, p, D0, D1 =>
+    let d := Native.readId data width p
+    let i := (data.get! (p + width)).toNat
+    if hd : d < m then
+      if i = 0 then
+        let par := scan2Reg 0 (r0.get d hd) (r1.get d hd) D0 D1
+        if par == 2 then false else
+        let cv := r0.get d hd &&& D0
+        let next := if (if oddAt s d then (1 : UInt8) else 0) != par then cv else D0 ^^^ cv
+        steps2Reg s data width r0 r1 td left (p + width + 1) next D1
+      else if i = 1 then
+        let par := scan2Reg 1 (r0.get d hd) (r1.get d hd) D0 D1
+        if par == 2 then false else
+        let cv := r1.get d hd &&& D1
+        let next := if (if oddAt s d then (1 : UInt8) else 0) != par then cv else D1 ^^^ cv
+        steps2Reg s data width r0 r1 td left (p + width + 1) D0 next
+      else false
+    else false
+
+@[inline] def slack2Reg {m n : Nat} (P : Pre m n) (s : State m) (data : ByteArray)
+    (width idsBase stepsBase stepCount td : Nat) : Bool :=
+  if 2 ≤ m then
+    if htd : td < m then
+      let d1 := Native.idAt data width idsBase 1
+      if h1 : d1 < m then
+        let d0 := Native.idAt data width idsBase 0
+        if h0 : d0 < m then
+          let r0 := P.maskRow.get d0 h0
+          let r1 := P.maskRow.get d1 h1
+          steps2Reg s data width r0 r1 ⟨td, htd⟩ stepCount stepsBase (s.loc.get d0 h0) (s.loc.get d1 h1)
+        else false
+      else false
+    else false
+  else false
+
+@[inline] def scan3Reg (skip : Nat) (c0 c1 c2 D0 D1 D2 : UInt32) : UInt8 :=
+  chkSkip skip 0 c0 D0 0 (fun par0 =>
+  chkSkip skip 1 c1 D1 par0 (fun par1 =>
+  chkSkip skip 2 c2 D2 par1 (fun par2 =>
+  par2)))
+
+def steps3Reg {m : Nat} (s : State m) (data : ByteArray) (width : Nat)
+    (r0 r1 r2 : Vec UInt32 m) (td : Fin m) : Nat → Nat → UInt32 → UInt32 → UInt32 → Bool
+  | 0, _, D0, D1, D2 =>
+    (D0 == 0 || D1 == 0 || D2 == 0) ||
+      let par := scan3Reg 3 (r0.get td.val td.isLt) (r1.get td.val td.isLt) (r2.get td.val td.isLt) D0 D1 D2
+      par != 2 && par != (if oddAt s td.val then 1 else 0)
+  | left + 1, p, D0, D1, D2 =>
+    let d := Native.readId data width p
+    let i := (data.get! (p + width)).toNat
+    if hd : d < m then
+      if i = 0 then
+        let par := scan3Reg 0 (r0.get d hd) (r1.get d hd) (r2.get d hd) D0 D1 D2
+        if par == 2 then false else
+        let cv := r0.get d hd &&& D0
+        let next := if (if oddAt s d then (1 : UInt8) else 0) != par then cv else D0 ^^^ cv
+        steps3Reg s data width r0 r1 r2 td left (p + width + 1) next D1 D2
+      else if i = 1 then
+        let par := scan3Reg 1 (r0.get d hd) (r1.get d hd) (r2.get d hd) D0 D1 D2
+        if par == 2 then false else
+        let cv := r1.get d hd &&& D1
+        let next := if (if oddAt s d then (1 : UInt8) else 0) != par then cv else D1 ^^^ cv
+        steps3Reg s data width r0 r1 r2 td left (p + width + 1) D0 next D2
+      else if i = 2 then
+        let par := scan3Reg 2 (r0.get d hd) (r1.get d hd) (r2.get d hd) D0 D1 D2
+        if par == 2 then false else
+        let cv := r2.get d hd &&& D2
+        let next := if (if oddAt s d then (1 : UInt8) else 0) != par then cv else D2 ^^^ cv
+        steps3Reg s data width r0 r1 r2 td left (p + width + 1) D0 D1 next
+      else false
+    else false
+
+@[inline] def slack3Reg {m n : Nat} (P : Pre m n) (s : State m) (data : ByteArray)
+    (width idsBase stepsBase stepCount td : Nat) : Bool :=
+  if 3 ≤ m then
+    if htd : td < m then
+      let d2 := Native.idAt data width idsBase 2
+      if h2 : d2 < m then
+        let d1 := Native.idAt data width idsBase 1
+        if h1 : d1 < m then
+          let d0 := Native.idAt data width idsBase 0
+          if h0 : d0 < m then
+            let r0 := P.maskRow.get d0 h0
+            let r1 := P.maskRow.get d1 h1
+            let r2 := P.maskRow.get d2 h2
+            steps3Reg s data width r0 r1 r2 ⟨td, htd⟩ stepCount stepsBase (s.loc.get d0 h0) (s.loc.get d1 h1) (s.loc.get d2 h2)
+          else false
+        else false
+      else false
+    else false
+  else false
+
+@[inline] def scan4Reg (skip : Nat) (c0 c1 c2 c3 D0 D1 D2 D3 : UInt32) : UInt8 :=
+  chkSkip skip 0 c0 D0 0 (fun par0 =>
+  chkSkip skip 1 c1 D1 par0 (fun par1 =>
+  chkSkip skip 2 c2 D2 par1 (fun par2 =>
+  chkSkip skip 3 c3 D3 par2 (fun par3 =>
+  par3))))
+
+def steps4Reg {m : Nat} (s : State m) (data : ByteArray) (width : Nat)
+    (r0 r1 r2 r3 : Vec UInt32 m) (td : Fin m) : Nat → Nat → UInt32 → UInt32 → UInt32 → UInt32 → Bool
+  | 0, _, D0, D1, D2, D3 =>
+    (D0 == 0 || D1 == 0 || D2 == 0 || D3 == 0) ||
+      let par := scan4Reg 4 (r0.get td.val td.isLt) (r1.get td.val td.isLt) (r2.get td.val td.isLt) (r3.get td.val td.isLt) D0 D1 D2 D3
+      par != 2 && par != (if oddAt s td.val then 1 else 0)
+  | left + 1, p, D0, D1, D2, D3 =>
+    let d := Native.readId data width p
+    let i := (data.get! (p + width)).toNat
+    if hd : d < m then
+      if i = 0 then
+        let par := scan4Reg 0 (r0.get d hd) (r1.get d hd) (r2.get d hd) (r3.get d hd) D0 D1 D2 D3
+        if par == 2 then false else
+        let cv := r0.get d hd &&& D0
+        let next := if (if oddAt s d then (1 : UInt8) else 0) != par then cv else D0 ^^^ cv
+        steps4Reg s data width r0 r1 r2 r3 td left (p + width + 1) next D1 D2 D3
+      else if i = 1 then
+        let par := scan4Reg 1 (r0.get d hd) (r1.get d hd) (r2.get d hd) (r3.get d hd) D0 D1 D2 D3
+        if par == 2 then false else
+        let cv := r1.get d hd &&& D1
+        let next := if (if oddAt s d then (1 : UInt8) else 0) != par then cv else D1 ^^^ cv
+        steps4Reg s data width r0 r1 r2 r3 td left (p + width + 1) D0 next D2 D3
+      else if i = 2 then
+        let par := scan4Reg 2 (r0.get d hd) (r1.get d hd) (r2.get d hd) (r3.get d hd) D0 D1 D2 D3
+        if par == 2 then false else
+        let cv := r2.get d hd &&& D2
+        let next := if (if oddAt s d then (1 : UInt8) else 0) != par then cv else D2 ^^^ cv
+        steps4Reg s data width r0 r1 r2 r3 td left (p + width + 1) D0 D1 next D3
+      else if i = 3 then
+        let par := scan4Reg 3 (r0.get d hd) (r1.get d hd) (r2.get d hd) (r3.get d hd) D0 D1 D2 D3
+        if par == 2 then false else
+        let cv := r3.get d hd &&& D3
+        let next := if (if oddAt s d then (1 : UInt8) else 0) != par then cv else D3 ^^^ cv
+        steps4Reg s data width r0 r1 r2 r3 td left (p + width + 1) D0 D1 D2 next
+      else false
+    else false
+
+@[inline] def slack4Reg {m n : Nat} (P : Pre m n) (s : State m) (data : ByteArray)
+    (width idsBase stepsBase stepCount td : Nat) : Bool :=
+  if 4 ≤ m then
+    if htd : td < m then
+      let d3 := Native.idAt data width idsBase 3
+      if h3 : d3 < m then
+        let d2 := Native.idAt data width idsBase 2
+        if h2 : d2 < m then
+          let d1 := Native.idAt data width idsBase 1
+          if h1 : d1 < m then
+            let d0 := Native.idAt data width idsBase 0
+            if h0 : d0 < m then
+              let r0 := P.maskRow.get d0 h0
+              let r1 := P.maskRow.get d1 h1
+              let r2 := P.maskRow.get d2 h2
+              let r3 := P.maskRow.get d3 h3
+              steps4Reg s data width r0 r1 r2 r3 ⟨td, htd⟩ stepCount stepsBase (s.loc.get d0 h0) (s.loc.get d1 h1) (s.loc.get d2 h2) (s.loc.get d3 h3)
+            else false
+          else false
+        else false
+      else false
+    else false
+  else false
+
+@[inline] def scan5Reg (skip : Nat) (c0 c1 c2 c3 c4 D0 D1 D2 D3 D4 : UInt32) : UInt8 :=
+  chkSkip skip 0 c0 D0 0 (fun par0 =>
+  chkSkip skip 1 c1 D1 par0 (fun par1 =>
+  chkSkip skip 2 c2 D2 par1 (fun par2 =>
+  chkSkip skip 3 c3 D3 par2 (fun par3 =>
+  chkSkip skip 4 c4 D4 par3 (fun par4 =>
+  par4)))))
+
+def steps5Reg {m : Nat} (s : State m) (data : ByteArray) (width : Nat)
+    (r0 r1 r2 r3 r4 : Vec UInt32 m) (td : Fin m) : Nat → Nat → UInt32 → UInt32 → UInt32 → UInt32 → UInt32 → Bool
+  | 0, _, D0, D1, D2, D3, D4 =>
+    (D0 == 0 || D1 == 0 || D2 == 0 || D3 == 0 || D4 == 0) ||
+      let par := scan5Reg 5 (r0.get td.val td.isLt) (r1.get td.val td.isLt) (r2.get td.val td.isLt) (r3.get td.val td.isLt) (r4.get td.val td.isLt) D0 D1 D2 D3 D4
+      par != 2 && par != (if oddAt s td.val then 1 else 0)
+  | left + 1, p, D0, D1, D2, D3, D4 =>
+    let d := Native.readId data width p
+    let i := (data.get! (p + width)).toNat
+    if hd : d < m then
+      if i = 0 then
+        let par := scan5Reg 0 (r0.get d hd) (r1.get d hd) (r2.get d hd) (r3.get d hd) (r4.get d hd) D0 D1 D2 D3 D4
+        if par == 2 then false else
+        let cv := r0.get d hd &&& D0
+        let next := if (if oddAt s d then (1 : UInt8) else 0) != par then cv else D0 ^^^ cv
+        steps5Reg s data width r0 r1 r2 r3 r4 td left (p + width + 1) next D1 D2 D3 D4
+      else if i = 1 then
+        let par := scan5Reg 1 (r0.get d hd) (r1.get d hd) (r2.get d hd) (r3.get d hd) (r4.get d hd) D0 D1 D2 D3 D4
+        if par == 2 then false else
+        let cv := r1.get d hd &&& D1
+        let next := if (if oddAt s d then (1 : UInt8) else 0) != par then cv else D1 ^^^ cv
+        steps5Reg s data width r0 r1 r2 r3 r4 td left (p + width + 1) D0 next D2 D3 D4
+      else if i = 2 then
+        let par := scan5Reg 2 (r0.get d hd) (r1.get d hd) (r2.get d hd) (r3.get d hd) (r4.get d hd) D0 D1 D2 D3 D4
+        if par == 2 then false else
+        let cv := r2.get d hd &&& D2
+        let next := if (if oddAt s d then (1 : UInt8) else 0) != par then cv else D2 ^^^ cv
+        steps5Reg s data width r0 r1 r2 r3 r4 td left (p + width + 1) D0 D1 next D3 D4
+      else if i = 3 then
+        let par := scan5Reg 3 (r0.get d hd) (r1.get d hd) (r2.get d hd) (r3.get d hd) (r4.get d hd) D0 D1 D2 D3 D4
+        if par == 2 then false else
+        let cv := r3.get d hd &&& D3
+        let next := if (if oddAt s d then (1 : UInt8) else 0) != par then cv else D3 ^^^ cv
+        steps5Reg s data width r0 r1 r2 r3 r4 td left (p + width + 1) D0 D1 D2 next D4
+      else if i = 4 then
+        let par := scan5Reg 4 (r0.get d hd) (r1.get d hd) (r2.get d hd) (r3.get d hd) (r4.get d hd) D0 D1 D2 D3 D4
+        if par == 2 then false else
+        let cv := r4.get d hd &&& D4
+        let next := if (if oddAt s d then (1 : UInt8) else 0) != par then cv else D4 ^^^ cv
+        steps5Reg s data width r0 r1 r2 r3 r4 td left (p + width + 1) D0 D1 D2 D3 next
+      else false
+    else false
+
+@[inline] def slack5Reg {m n : Nat} (P : Pre m n) (s : State m) (data : ByteArray)
+    (width idsBase stepsBase stepCount td : Nat) : Bool :=
+  if 5 ≤ m then
+    if htd : td < m then
+      let d4 := Native.idAt data width idsBase 4
+      if h4 : d4 < m then
+        let d3 := Native.idAt data width idsBase 3
+        if h3 : d3 < m then
+          let d2 := Native.idAt data width idsBase 2
+          if h2 : d2 < m then
+            let d1 := Native.idAt data width idsBase 1
+            if h1 : d1 < m then
+              let d0 := Native.idAt data width idsBase 0
+              if h0 : d0 < m then
+                let r0 := P.maskRow.get d0 h0
+                let r1 := P.maskRow.get d1 h1
+                let r2 := P.maskRow.get d2 h2
+                let r3 := P.maskRow.get d3 h3
+                let r4 := P.maskRow.get d4 h4
+                steps5Reg s data width r0 r1 r2 r3 r4 ⟨td, htd⟩ stepCount stepsBase (s.loc.get d0 h0) (s.loc.get d1 h1) (s.loc.get d2 h2) (s.loc.get d3 h3) (s.loc.get d4 h4)
+              else false
+            else false
+          else false
+        else false
+      else false
+    else false
+  else false
+
+@[inline] def slackFast {m n : Nat} (P : Pre m n) (s : State m) (data : ByteArray)
+    (width idsBase count stepsBase stepCount td : Nat) : Bool :=
+  match count with
+  | 2 => slack2Reg P s data width idsBase stepsBase stepCount td
+  | 3 => slack3Reg P s data width idsBase stepsBase stepCount td
+  | 4 => slack4Reg P s data width idsBase stepsBase stepCount td
+  | 5 => slack5Reg P s data width idsBase stepsBase stepCount td
+  | _ => slackBytes P s data width idsBase count stepsBase stepCount td
+
+end CDCert.V3.Fast32

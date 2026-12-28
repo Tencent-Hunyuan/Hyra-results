@@ -1,0 +1,18 @@
+FFDist (Fast and Formally Verified Distance Determination for Quantum Codes and Circuits)
+Copyright (C) 2026 Tencent. All rights reserved.
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+FFDist is the next-generation upgrade of hyqec (AI4Science/hyqec/), extending exact
+certified distance computation from static stabilizer codes to a unified binary matrix
+framework covering static non-CSS/CSS codes, multi-round noisy quantum circuits, and
+classical LDPC codes, with Lean 4 formally verified executable checkers.
+
+External dependencies not redistributed in source form:
+- Lean 4 (v4.32.1, Apache-2.0) and Mathlib (v4.32.1, Apache-2.0) are fetched by `elan`
+  and `lake` on the user's machine; the seven checker binaries (`lean/`) build without
+  Mathlib.
+- Stim (Apache-2.0) is not redistributed; `adapters/demgen/` provides a standalone
+  Stim-free detector-error-model backend for standard Clifford + Pauli noise circuits.
+- No third-party solver binaries (e.g., Kissat, CaDiCaL, dist-m4ri, codeDistance,
+  tropidist) or external benchmark datasets are redistributed in this package.

@@ -22,6 +22,7 @@
 
 ## 动态
 
+- **2026-12-28** · [FFDist](AI4Science/ffdist/)：[hyqec](AI4Science/hyqec/) 的进阶升级版，将静态稳定子码、多轮噪声量子电路与经典 LDPC 码统一到单一二元矩阵框架，并配备 7 个经 Lean 4 形式化验证的可执行检查器（共 217 个 `leanchecker` 验证模块）。认证了 181 个稳定子码（最高至 `[[485,97,25]]` 与 `[[568,143,22]]`），通过 CNOT 重排将 12 轮 gross 码内存电路距离由 10 提升至最优 11，流式认证 two-gross 内存距离 16，并在分布式 CNOT 与量子隐形传态协议中发现被遗漏的权重 8 故障。
 - **2026-12-01** · [Results of benchmark HYM140](AI4Science/Results%20of%20benchmark%20HYM140/)收录 Hy4 解答的 52 道开放数学题，以及 HyProver 另外 13 道题的解答和研究资产。[Hy4 轨迹](https://github.com/Tencent-Hunyuan/Hyra-results/releases/tag/hym140-hy4-trajectories)包含全部 416 轮。
 - **2026-12-01** · [HyFF V1.5](AI4Science/hyff/)：面向分子与无机材料的 Flash / Pro 力场。Mol-Pro-V1.5 力误差 4.57 meV/Å，速度为 DPA4-Pro 的 15.5 倍；在 [Matbench Discovery](https://arxiv.org/abs/2308.14920) 上，Mat-Pro-V1.5 与已发表的最佳模型持平（CPS 0.938，自评），MD 速度为其 76 倍。
 - **2026-11-26** · [HyProver](AI4Science/hyprover/)：面向纯数学的智能体工作流。
@@ -95,6 +96,7 @@
 
 | 工具 | 功能 | 亮点 |
 |---|---|---|
+| [**FFDist**](AI4Science/ffdist/) | 统一量子码、多轮噪声电路与经典 LDPC 码的精确距离框架及 Lean 4 形式化验证检查器套件（`hyqec` 的进阶升级版） | 认证 **181** 个稳定子码，最高至 `[[485,97,25]]`（1.614 PB 流式认证）与 `[[568,143,22]]`；将 12 轮 gross 码内存距离提升至最优 **11**；流式认证 two-gross 内存距离 **16**；将分布式 BB CNOT 与隐形传态协议精确距离收紧至 **8**；7 个可执行检查器共对应 **217** 个 `leanchecker` 验证模块 |
 | [**hyqec**](AI4Science/hyqec/) | 量子稳定子码精确距离的证明器，外加一个独立编写的检查器 | 为 qldpc-challenge 榜单上 **165 / 184** 个非 CSS 码给出精确距离（此前为 0），包括经 1246 亿个搜索节点认证的 `[[452,115,18]]` |
 | [**HyProver**](AI4Science/hyprover/) | 面向纯数学的多智能体工作流 | 探索证明路线、提出中间猜想；证明经独立评审后才进入共享笔记本，笔记本记录证明之间的依赖 |
 
@@ -110,7 +112,7 @@
 Hyra-results/
 ├── AI4Science/          # 数学、科学纪录、模型与工具
 │   ├── hyff/ hyplm_flash/ hyinv/ hycell/ hypde/ hyeeg/   # 开源模型（可 pip 安装）
-│   ├── hyqec/ hyprover/                                  # 科研工具
+│   ├── ffdist/ hyqec/ hyprover/                          # 科研工具
 │   └── <task>/          # 每项数学成果或基准纪录一个目录
 ├── AI4AI/               # AI for AI：训练 speedrun 与 GPU 算子
 ├── AI4Fun/              # 创意与博弈演示
