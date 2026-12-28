@@ -1,0 +1,41 @@
+cff-version: 1.2.0
+message: "If you use FFDist, please cite it as below."
+title: "FFDist: Fast and Formally Verified Distance Determination for Quantum Codes and Circuits"
+type: software
+authors:
+  - family-names: Gao
+    given-names: Minbo
+    affiliation: "Hyra Team, Tencent Hunyuan"
+license: Apache-2.0
+repository-code: "https://github.com/Tencent-Hunyuan/Hyra-results/tree/main/AI4Science/ffdist"
+keywords:
+  - quantum error correction
+  - qLDPC codes
+  - circuit distance
+  - Lean 4
+  - formal verification
+  - branch and bound
+references:
+  - type: report
+    title: "HyQEC: constructing new quantum LDPC codes and certifying their distances"
+    authors:
+      - family-names: Gao
+        given-names: Minbo
+    year: 2026
+    url: "https://github.com/Tencent-Hunyuan/Hyra-results/tree/main/AI4Science/hyqec"
+  - type: article
+    title: "Distance Verification for Classical and Quantum LDPC Codes"
+    authors:
+      - family-names: Dumer
+        given-names: Ilya
+      - family-names: Kovalev
+        given-names: Alexey A.
+      - family-names: Pryadko
+        given-names: Leonid P.
+    journal: "IEEE Transactions on Information Theory"
+    volume: 63
+    issue: 7
+    start: 4675
+    end: 4686
+    year: 2017
+    doi: 10.1109/TIT.2017.2690381

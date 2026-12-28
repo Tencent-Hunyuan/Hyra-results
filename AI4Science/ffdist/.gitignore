@@ -1,0 +1,20 @@
+# Lean / Lake build outputs and package caches
+lean/.lake/
+lean_proofs/.lake/
+
+# Compiled C++/CUDA binaries and object files
+producers/bin/
+*.o
+*.so
+*.a
+
+# Python caches
+**/__pycache__/
+*.pyc
+*.pyo
+
+# Temporary files & editor artifacts
+*.tmp
+*.swp
+*~
+.DS_Store

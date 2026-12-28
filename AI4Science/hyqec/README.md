@@ -1,5 +1,7 @@
 # hyqec: certified distances of quantum stabilizer codes
 
+> **Upgraded successor available**: see **[`AI4Science/ffdist/`](../ffdist/)** (**FFDist**), which extends `hyqec` to a unified framework for static non-CSS/CSS codes, multi-round noisy quantum circuits, and classical LDPC codes backed by Lean 4 formally verified executable checkers.
+
 Technical report: [paper/HyQEC_Technical_Report.pdf](paper/HyQEC_Technical_Report.pdf).
 
 **hyqec** computes the distance of a quantum stabilizer code, general (non-CSS) or CSS, and
