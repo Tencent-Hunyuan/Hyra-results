@@ -27,7 +27,7 @@
 - **2026-12-01** · [HyFF V1.5](AI4Science/hyff/)：面向分子与无机材料的 Flash / Pro 力场。Mol-Pro-V1.5 力误差 4.57 meV/Å，速度为 DPA4-Pro 的 15.5 倍；在 [Matbench Discovery](https://arxiv.org/abs/2308.14920) 上，Mat-Pro-V1.5 与已发表的最佳模型持平（CPS 0.938，自评），MD 速度为其 76 倍。
 - **2026-11-26** · [HyProver](AI4Science/hyprover/)：面向纯数学的智能体工作流。
 - **2026-11-20** · [HyEEG](AI4Science/hyeeg/)：电极布局无关的脑电基础模型，三个规模包揽六个冻结探测基准的前三名。
-- **2026-11-04** · [HyPDE](AI4Science/hypde/)：3.23 亿参数的二维 PDE 基础模型，零样本单步误差在 13 个数据集中的 9 个上低于 Walrus（12.9 亿参数）。
+- **2026-11-04** · [HyPDE](AI4Science/hypde/): 3.559 亿参数的二维 PDE 基础模型，逐数据集微调后，单步、1-20 步和 21-60 步 VRMSE 的几何平均比（HyPDE/Walrus(12.9 亿参数)）分别为 0.83×、0.58× 和 0.46× 。
 - **2026-11-03** · [hyqec](AI4Science/hyqec/)：证明了 qldpc-challenge 榜单 184 个非 CSS 码中 165 个的精确距离。
 - **2026-11-02** · 发布 [Hyra 2.0](https://hy.tencent.ai/research/hyra2)，同时发布 [HyCell](AI4Science/hycell/)、[HyFF](AI4Science/hyff/)、[HyInv](AI4Science/hyinv/)、[HyPLM-Flash](AI4Science/hyplm_flash/)，以及关于 [Petty 猜想](AI4Science/petty_dimension_five/)和 [Yau 猜想](AI4Science/yau_circle_action_conjecture/)的新结果。
 
@@ -67,7 +67,7 @@
 | [**HyPLM-Flash**](AI4Science/hyplm_flash/) | 蛋白质语言模型 | 650M | ProteinGym 零样本 ρ = 0.409，与 ESM-2 650M 持平；单张 H20 每秒约嵌入 13 万个残基。 |
 | [**HyInv**](AI4Science/hyinv/) | 蛋白质逆折叠 | 1.96M | ProteinMPNN 式架构，用结构奖励强化学习微调；可在 CPU 和 GPU 上运行。 |
 | [**HyCell**](AI4Science/hycell/) | 单细胞表征 | 16.1M | 在 7 个未参与预训练的图谱上得分 0.735，与 Stack（0.736，218M）持平。 |
-| [**HyPDE**](AI4Science/hypde/) | 二维 PDE 基础模型 | 323M | 零样本单步误差在 13 个数据集中的 9 个上低于 Walrus（1.29B）。 |
+| [**HyPDE**](AI4Science/hypde/) | 二维 PDE 基础模型 | 355.9M | 逐数据集微调结果为，单步、1-20 步和 21-60 步 VRMSE 的几何平均比（HyPDE/Walrus(12.9 亿参数)）分别为 0.83×、0.58× 和 0.46×。 |
 | [**HyEEG**](AI4Science/hyeeg/) | 脑电基础模型 | 3.25M – 25.2M | 在 6 个基准（17 个跨被试任务）上包揽前三。 |
 
 ## 基准纪录
