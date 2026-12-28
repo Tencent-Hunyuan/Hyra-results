@@ -7,6 +7,7 @@ import os
 
 import torch
 
+from hyff._device import is_nvidia_cuda
 from hyff.data import physical
 from hyff.graph import NeighborCache, PeriodicEdges, energy_forces
 
@@ -79,8 +80,8 @@ class ForceEngine:
         self.solver_recaptures = 0
         self.symbolic_recaptures = 0
         self.symbolic_history = None
-        if backend in ("cuda_graph", "compiled") and self.batch["positions"].device.type != "cuda":
-            raise ValueError("CUDA graph backend requires a CUDA device")
+        if backend in ("cuda_graph", "compiled") and not is_nvidia_cuda(self.batch["positions"].device):
+            raise ValueError("CUDA graph/compiled backend requires an NVIDIA CUDA device")
 
     @staticmethod
     def _edge_buffer(batch,edges):

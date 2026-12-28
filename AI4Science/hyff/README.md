@@ -97,7 +97,7 @@ See [docs/performance.md](docs/performance.md).
 
 ## Run
 
-Linux with an NVIDIA GPU and CUDA for engines and MD; CPU works for single-structure inference.
+Linux with an NVIDIA GPU and CUDA for fast engines and MD; AMD GPUs (ROCm) and CPU run eager inference, ASE/TorchSim/LAMMPS, and fine-tuning.
 Python 3.11 or newer.
 
 ```bash

@@ -22,13 +22,14 @@ filter (such as ``FrechetCellFilter``) changes the periodic cell on a v1.5 fixed
 (``mat-flash``, ``mat-pro``, ``mol-flash``, ``mol-pro``), the calculator seamlessly delegates
 variable-cell evaluations to the shared eager GPU model without recompiling CUDA graphs.
 ``engine="eager"`` evaluates the plain PyTorch model on any sequence of structures on CPU or GPU.
-``engine="auto"`` (default) selects ``fast`` on CUDA and ``eager`` on CPU.
+``engine="auto"`` (default) selects ``fast`` on NVIDIA CUDA and ``eager`` on AMD GPUs and the CPU.
 """
 from __future__ import annotations
 
 import numpy as np
 from ase.calculators.calculator import Calculator, PropertyNotImplementedError, all_changes
 
+from hyff._device import is_nvidia_cuda
 from hyff.api import _charge, _multiplicity, _structure
 from hyff.registry import V15_ENGINES
 
@@ -53,11 +54,13 @@ class HyFFCalculator(Calculator):
         if engine not in ENGINES:
             raise ValueError(f'engine must be one of {", ".join(ENGINES)}, got {engine!r}')
         self.device = str(device)
-        cuda = self.device.startswith('cuda')
+        cuda = is_nvidia_cuda(self.device)
         if engine == 'auto':
             engine = 'fast' if cuda else 'eager'
         if engine == 'fast' and not cuda:
-            raise ValueError("engine='fast' needs a CUDA device; use engine='eager' on the CPU")
+            raise ValueError(
+                "engine='fast' needs an NVIDIA CUDA device; use engine='eager' on AMD GPUs and the CPU"
+            )
         if model is None and weights is None:
             model = 'presto'
         self.model_name, self.weights = model, weights

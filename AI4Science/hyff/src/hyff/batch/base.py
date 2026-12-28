@@ -136,8 +136,9 @@ class BatchedPotential:
             raise ValueError('max_cached_signatures must be a positive integer')
         self.bucket = BatchBucket(atom_capacity, edge_capacity, graph_capacity)
         self.device = torch.device(device)
-        if backend == 'cuda_graph' and self.device.type != 'cuda':
-            raise ValueError('CUDA graph capture requires a CUDA device')
+        from hyff._device import is_nvidia_cuda
+        if backend == 'cuda_graph' and not is_nvidia_cuda(self.device):
+            raise ValueError('CUDA graph capture requires an NVIDIA CUDA device')
         self.model = model.eval().requires_grad_(False).to(self.device)
         self.backend, self.mode = backend, mode
         self.max_cached_signatures = max_cached_signatures

@@ -15,6 +15,7 @@ import math
 
 import torch
 
+from hyff._device import is_rocm
 from hyff.registry import CAPTURE_ENGINES, NATIVE_ENGINES, REFERENCE_ENGINES, V15_ENGINES
 from hyff.weights import load_model
 
@@ -97,6 +98,11 @@ def create_engine(kind, checkpoint, positions32, numbers, cell=None, total_charg
         raise ValueError('capture_branch_policy must be off, first or every')
     if kind not in NATIVE_ENGINES + CAPTURE_ENGINES + V15_ENGINES + REFERENCE_ENGINES:
         raise ValueError(f'Unknown engine {kind!r}')
+    if kind != 'reference' and is_rocm():
+        raise ValueError(
+            f"Engine {kind!r} requires an NVIDIA CUDA device; on AMD GPUs use engine='reference' "
+            "or hyff.load(..., device='cuda') for eager GPU evaluation"
+        )
     if kind == 'v15_flash':
         precision = precision or 'tf32x3'
         return _v15_flash(checkpoint, positions32, numbers, cell, total_charge, multiplicity, skin, precision)

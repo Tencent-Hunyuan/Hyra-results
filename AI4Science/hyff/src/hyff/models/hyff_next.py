@@ -26,9 +26,10 @@ from hyff.models.next_mol import (
     StaticAngularBranch, StaticProjectorEFM, ZBLShortRangeRepulsion,
     _build_ptable_luts,
 )
+from hyff._device import is_nvidia_cuda
 from hyff.models.next_mol_lr import (
     COULOMB_EV_A, SQRT_2PI, PhysicalLongRangeModule,
-    _PeriodicDispersionFn,
+    _HAS_CUDA_TRITON, _PeriodicDispersionFn,
 )
 
 
@@ -168,7 +169,7 @@ class ConservativeLongRange(PhysicalLongRangeModule):
         if b6 is None:
             return energy.reshape(1)
         rcut, s6 = self.periodic_disp_cutoff, self.disp_s6
-        if pos.is_cuda and pos.dtype == torch.float32 and not c.requires_grad and not self.disp_s6_raw.requires_grad:
+        if _HAS_CUDA_TRITON and is_nvidia_cuda(pos.device) and pos.dtype == torch.float32 and not c.requires_grad and not self.disp_s6_raw.requires_grad:
             dispersion = _PeriodicDispersionFn.apply(pos, inverse.to(pos.dtype), c, b6, s6, self.disp_r0_pow6, rcut)
         else:
             dispersion = energy.new_zeros(())
