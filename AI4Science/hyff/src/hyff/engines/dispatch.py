@@ -303,11 +303,15 @@ class Potential:
     keep the isolated sum (identical in eager evaluation).
     """
 
-    def __init__(self, weights, device='cpu', skin=1.5, long_range='auto'):
+    def __init__(self, weights, device='cpu', skin=1.5, long_range='auto', *, adapter=None, base_sha256=None):
         from hyff.graph import NeighborCache
         if long_range not in (None, 'auto', 'spme', 'native', 'dense', 'tree'):
             raise ValueError('long_range must be auto, spme, native, dense or tree')
         self.model, self.config = load_model(weights, device)
+        if adapter is not None:
+            from hyff.lora import apply_adapter
+            apply_adapter(self.model, adapter, merge=True, base_sha256=base_sha256)
+            self.model.eval().requires_grad_(False)
         self.device = device
         self.skin = skin
         self.long_range = long_range

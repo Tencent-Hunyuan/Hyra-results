@@ -14,7 +14,7 @@ the ASE calculator (``hyff.HyFFCalculator``, needs ase), TorchSim integration
 __version__ = '1.5.0'
 
 __all__ = [
-    'load', 'create_engine', 'Simulation', 'predict_batch', 'finetune',
+    'load', 'create_engine', 'Simulation', 'predict_batch', 'finetune', 'merge_lora',
     'Model', 'Engine', 'MODELS',
     'stress_to_virial', 'virial_to_stress', 'voigt_to_tensor', 'tensor_to_voigt',
 ]
@@ -27,6 +27,8 @@ def __getattr__(name):
         value = getattr(api, name)
     elif name == 'finetune':
         from hyff.finetuning import finetune as value
+    elif name == 'merge_lora':
+        from hyff.lora import merge_lora as value
     elif name == 'HyFFCalculator':
         # Not in __all__: it needs the optional ase package.
         from hyff.calculator import HyFFCalculator as value

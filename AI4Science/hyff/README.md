@@ -213,8 +213,8 @@ model = hyff.load(weights=summary["best"])      # also hyff.Simulation(..., weig
 CLI: `hyff finetune --model presto --train train.extxyz --output ft/`. Trains any of the eleven
 models on reference energies, forces and optional stresses/virials (`--stress-weight`,
 `--stress-key`, `--virial-key`), with per-element energy offsets refitted first, optional
-parameter freezing, checkpoints and resume, on one GPU or data-parallel on several (`--gpus 8`).
-Exported weights load directly into the fast engines. See [docs/finetune.md](docs/finetune.md).
+parameter freezing, native LoRA adapters (`--lora-rank`, merged via `hyff merge-lora`), checkpoints and resume, on one GPU or data-parallel on several (`--gpus 8`).
+Exported (or merged) weights load directly into the fast engines. See [docs/finetune.md](docs/finetune.md).
 
 ## Input format
 

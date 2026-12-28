@@ -48,22 +48,30 @@ class HyFFCalculator(Calculator):
 
     implemented_properties = ['energy', 'free_energy', 'forces', 'stress']
 
-    def __init__(self, model=None, *, weights=None, charge=0, multiplicity=1, engine='auto', device='cuda',
-                 **options):
+    def __init__(self, model=None, *, weights=None, adapter=None, charge=0, multiplicity=1, engine='auto',
+                 device='cuda', **options):
         super().__init__()
         if engine not in ENGINES:
             raise ValueError(f'engine must be one of {", ".join(ENGINES)}, got {engine!r}')
         self.device = str(device)
         cuda = is_nvidia_cuda(self.device)
+        if adapter is not None:
+            if engine == 'fast':
+                raise ValueError(
+                    "engine='fast' requires a merged checkpoint; merge the LoRA adapter first with "
+                    "hyff.merge_lora(adapter, output) and pass weights=output, or use engine='eager'"
+                )
+            if engine == 'auto':
+                engine = 'eager'
         if engine == 'auto':
             engine = 'fast' if cuda else 'eager'
         if engine == 'fast' and not cuda:
             raise ValueError(
                 "engine='fast' needs an NVIDIA CUDA device; use engine='eager' on AMD GPUs and the CPU"
             )
-        if model is None and weights is None:
+        if model is None and weights is None and adapter is None:
             model = 'presto'
-        self.model_name, self.weights = model, weights
+        self.model_name, self.weights, self.adapter = model, weights, adapter
         self.default_charge = _charge(charge)
         self.default_multiplicity = _multiplicity(multiplicity)
         self.engine = engine
@@ -81,7 +89,8 @@ class HyFFCalculator(Calculator):
         if self._eager is None:
             import hyff
             eager_opts = {k: v for k, v in self.options.items() if k in EAGER_OPTIONS}
-            self._eager = hyff.load(self.model_name, weights=self.weights, device=self.device, **eager_opts)
+            self._eager = hyff.load(self.model_name, weights=self.weights, adapter=self.adapter,
+                                    device=self.device, **eager_opts)
         return self._eager
 
     def system_state(self, atoms):

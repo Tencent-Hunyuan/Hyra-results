@@ -60,7 +60,7 @@ class Model:
     repeated evaluations of one system (CUDA only).
     """
 
-    def __init__(self, selection, device='cuda', skin=1.5):
+    def __init__(self, selection, device='cuda', skin=1.5, adapter=None):
         from hyff.engines.dispatch import Potential
         self.name = selection.name
         self.weights = selection.weights
@@ -68,8 +68,10 @@ class Model:
         self.engine = selection.engine
         self.options = dict(selection.options)
         self.device = str(device)
+        self.adapter = None if adapter is None else str(adapter)
         self._potential = Potential(self.weights, device=self.device, skin=skin,
-                                    long_range=self.options.get('long_range', 'auto'))
+                                    long_range=self.options.get('long_range', 'auto'),
+                                    adapter=adapter, base_sha256=self.sha256)
 
     @property
     def cutoff(self):
@@ -103,6 +105,11 @@ class Model:
 
     def create_engine(self, positions, numbers, cell=None, **options):
         """Fast fixed-topology engine for this model and one system; see :func:`hyff.create_engine`."""
+        if self.adapter is not None:
+            raise ValueError(
+                'Cannot build a compiled engine directly from an unmerged LoRA adapter; '
+                'merge it first with hyff.merge_lora(adapter, output) and load weights=output'
+            )
         return create_engine(self.name or self.weights, positions, numbers, cell,
                              weights=self.weights, **options)
 
@@ -110,22 +117,32 @@ class Model:
         return f'Model(name={self.name!r}, engine={self.engine!r}, device={self.device!r})'
 
 
-def load(model=None, *, weights=None, device='cuda', skin=1.5, long_range=None):
+def load(model=None, *, weights=None, adapter=None, device='cuda', skin=1.5, long_range=None):
     """Load a model by name (presto..largo, mat-flash, mat-pro, mol-flash, mol-pro) or from a checkpoint.
 
     A named model's weights are downloaded into the cache directory on first
     use (see ``hyff models``). ``weights`` selects an explicit checkpoint: a
     ``.safetensors`` file with its sibling ``.json``, a sharded
     ``.safetensors.index.json`` or a directory holding one. A path may also be
-    given as ``model``. Without a model name the model is identified from
-    ``weights``; with neither, presto is loaded. ``long_range`` (largo only):
-    'auto' (default) evaluates the latent-charge term as the periodic SPME sum
-    when a cell is given and as the isolated sum otherwise; 'native' always
-    uses the isolated sum.
+    given as ``model``. ``adapter`` optionally applies and merges a saved LoRA
+    adapter directory in memory on load. Without a model name the model is
+    identified from ``weights`` (or ``adapter``); with none, presto is loaded.
+    ``long_range`` (largo only): 'auto' (default) evaluates the latent-charge
+    term as the periodic SPME sum when a cell is given and as the isolated sum
+    otherwise; 'native' always uses the isolated sum.
     """
     if model is None and weights is None:
-        model = 'presto'
-    return Model(resolve(model, weights, long_range=long_range), device=device, skin=skin)
+        if adapter is not None:
+            from hyff.lora import read_adapter_config
+            _, cfg = read_adapter_config(adapter)
+            model = cfg['base'].get('model')
+            if model is None:
+                raise ValueError(
+                    'Adapter has no named base model in adapter.json; pass weights=... pointing to the base checkpoint'
+                )
+        else:
+            model = 'presto'
+    return Model(resolve(model, weights, long_range=long_range), device=device, skin=skin, adapter=adapter)
 
 
 class Engine:

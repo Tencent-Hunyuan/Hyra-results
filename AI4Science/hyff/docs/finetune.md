@@ -83,6 +83,9 @@ loss improved, exports `best/`.
 | `energy_weight`, `force_weight`, `stress_weight` | 10, 1, 0 | loss weights (`stress_weight > 0` enables joint stress training) |
 | `batch_atoms` | 2048 | atoms per batch |
 | `freeze`, `train_only` | none | parameter name patterns (below) |
+| `lora_rank`, `lora_alpha`, `lora_dropout` | none, `lora_rank`, `0` | enable native LoRA (freezes base weights; exports adapters) |
+| `lora_targets` | all eligible layers | module name patterns for LoRA adaptation |
+| `merge_lora` | off | also export merged standard weights to `best_merged/` |
 | `refit_element_energies` | on | refit the per-element energy offsets first |
 | `ema_decay` | none | also keep an exponential moving average of the weights and export it |
 | `stress_key`, `virial_key` | none | custom `atoms.info` key for stress (eV/Å³) or virial (eV) |
@@ -147,6 +150,51 @@ hyff finetune ... --freeze "embedding.*" "blocks.0.*"                           
 
 Each element has its own update network; the networks of elements absent from the training data receive
 no gradient and stay unchanged. The latent-charge term of largo always stays fixed.
+
+## LoRA fine-tuning and merging
+
+Passing `lora_rank` (`--lora-rank`) freezes all base weights and trains low-rank adapters with zero
+extra dependencies. Adapters preserve exact O(3)/SE(3) equivariance and conservative forces/stress across
+all eleven models: `nn.Linear` layers in every architecture, per-element `ElementSwiGLU` /
+`RankedElementSwiGLU` banks in `mat-flash` / `mol-flash`, and `EqLinear` / `SO2Linear` layers in
+`mat-pro` / `mol-pro`.
+
+```bash
+# Preview eligible LoRA groups and parameter counts
+hyff finetune --model mat-pro --lora-rank 8 --list-parameters
+
+# Train a lightweight per-system adapter
+hyff finetune --model mat-pro --train system_a.extxyz --output ft_a/ --epochs 20 \
+    --lora-rank 8 --lora-alpha 16 --lora-targets "blocks.*.mlp.*" "readouts.*"
+
+# Merge into a standard standalone checkpoint for production MD / fast engines
+hyff merge-lora --adapter ft_a/best --output ft_a/merged
+hyff md --weights ft_a/merged --system system_a.npz --output md_a/
+```
+
+```python
+import hyff
+
+summary = hyff.finetune(
+    "mat-pro", train="system_a.extxyz", output="ft_a/", epochs=20,
+    lora_rank=8, lora_alpha=16, lora_targets=["blocks.*.mlp.*", "readouts.*"],
+)
+# Quick eager evaluation directly from base weights + adapter:
+model = hyff.load("mat-pro", adapter=summary["best"])
+
+# Or merge losslessly into standard weights.safetensors/.json for engine="fast" and MD:
+merged = hyff.merge_lora(summary["best"], "ft_a/merged")
+```
+
+In LoRA mode, `best/` and `final/` contain `adapter.safetensors` and `adapter.json` (plus any
+least-squares element-energy refit delta), rather than copies of the full base weights, and
+`checkpoint.pt` stores only the adapter and optimizer state for `--resume`. Passing `--merge-lora`
+(`merge_lora=True`) also writes a merged standard checkpoint of the best epoch to `best_merged/`.
+The default LoRA peak learning rate is 10× the full fine-tuning default (`3e-4` for `presto` and
+Flash models, `1e-4` for `vivace`–`andante` and Pro models, `3e-5` for `largo`), with default
+`lora_alpha = lora_rank` (scaling `alpha / rank = 1`). `hyff merge-lora` verifies the base
+checkpoint SHA256 recorded in `adapter.json`; pass `--weights` when the base checkpoint is a custom
+or previously fine-tuned model.
 
 ## Output and resuming
 

@@ -111,6 +111,11 @@ def read_config(weights):
     if not path.is_file():
         raise FileNotFoundError(path)
     config = json.loads(config_path(selected).read_text())
+    if isinstance(config, dict) and config.get('format') == 'hyff-lora-v1':
+        raise ValueError(
+            f'{selected.parent} is a LoRA adapter, not a standalone checkpoint; pass it via adapter=... '
+            'or merge it first with hyff merge-lora / hyff.merge_lora'
+        )
     allowed = {'format', 'model_id', 'model_config', 'numerical_execution', 'energy_reference', 'weights_sha256'}
     if not isinstance(config, dict) or set(config) - allowed:
         raise ValueError('Expected a HyFF architecture JSON with only the keys format, model_id, '
