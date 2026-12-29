@@ -1,4 +1,4 @@
-"""Command-line interface: ``hyff models|download|infer|md|predict|finetune``."""
+"""Command-line interface: ``hyff models|download|infer|md|predict|finetune|merge-lora``."""
 from __future__ import annotations
 
 import argparse
@@ -109,6 +109,16 @@ def _parser():
                           help='keep parameters matching these name patterns fixed (e.g. "embedding.*" "blocks.0.*")')
     finetune.add_argument('--train-only', nargs='+', default=[], metavar='PATTERN',
                           help='train only parameters matching these name patterns (e.g. "readouts.*")')
+    finetune.add_argument('--lora-rank', type=int, default=None,
+                          help='enable native LoRA with this rank (freezes base weights and exports lightweight adapters)')
+    finetune.add_argument('--lora-alpha', type=float, default=None,
+                          help='LoRA scaling alpha (default: equal to --lora-rank)')
+    finetune.add_argument('--lora-dropout', type=float, default=0.0,
+                          help='dropout probability on LoRA inputs during training (default: 0)')
+    finetune.add_argument('--lora-targets', nargs='+', default=[], metavar='PATTERN',
+                          help='module name patterns for LoRA adaptation (default: all eligible linear layers)')
+    finetune.add_argument('--merge-lora', action='store_true',
+                          help='also export a merged standard checkpoint of the best adapter to output/best_merged/')
     finetune.add_argument('--no-refit-element-energies', action='store_true',
                           help='keep the per-element energy offsets instead of refitting them first')
     finetune.add_argument('--ema-decay', type=float, help='keep an exponential moving average of the weights')
@@ -123,6 +133,14 @@ def _parser():
     finetune.add_argument('--resume', action='store_true', help='continue the run in --output from its checkpoint')
     finetune.add_argument('--list-parameters', action='store_true',
                           help='print the parameter groups of the model (for --freeze/--train-only) and exit')
+
+    merge = commands.add_parser('merge-lora', parents=[common],
+                                help='merge a LoRA adapter into a standard HyFF checkpoint for inference/MD')
+    _add_model(merge)
+    merge.add_argument('--adapter', required=True, help='LoRA adapter directory (or adapter.safetensors)')
+    merge.add_argument('--output', required=True, help='output directory for merged weights.safetensors/.json')
+    merge.add_argument('--no-check-base', action='store_true',
+                       help='skip verifying the base checkpoint SHA256 recorded in adapter.json')
 
     predict = commands.add_parser('predict', parents=[common], help='batched energies and forces of many molecules')
     _add_model(predict)
@@ -273,10 +291,22 @@ def _predict(args):
 
 def _finetune(args):
     if args.list_parameters:
-        from hyff.finetuning import parameter_groups
+        from hyff.finetuning import ALWAYS_FROZEN, parameter_groups
         from hyff.registry import resolve
         from hyff.weights import load_model
         model, _ = load_model(resolve(_model(args), args.weights, engine='reference').weights, 'cpu')
+        if args.lora_rank is not None:
+            from hyff.lora import lora_target_groups
+            groups = lora_target_groups(
+                model, args.lora_rank, targets=args.lora_targets, freeze=args.freeze, excluded=ALWAYS_FROZEN,
+            )
+            total_lora = 0
+            for group, lora_p, base_p, count in groups:
+                total_lora += lora_p
+                print(f'{group + ".*":<40} {lora_p:>12,} LoRA params  ({base_p:>12,} base, {count:>3} modules)')
+            total_base = sum(p.numel() for p in model.parameters())
+            print(f'{"total":<40} {total_lora:>12,} LoRA params  ({100.0 * total_lora / total_base:.2f}% of {total_base:,} base)')
+            return 0
         for group, count, tensors in parameter_groups(model):
             print(f'{group + ".*":<40} {count:>14,} parameters  {tensors:>4} tensors')
         return 0
@@ -289,11 +319,36 @@ def _finetune(args):
                        batch_atoms=args.batch_atoms, energy_weight=args.energy_weight,
                        force_weight=args.force_weight, stress_weight=args.stress_weight,
                        freeze=args.freeze, train_only=args.train_only,
+                       lora_rank=args.lora_rank, lora_alpha=args.lora_alpha,
+                       lora_dropout=args.lora_dropout, lora_targets=args.lora_targets,
+                       merge_lora=args.merge_lora,
                        refit_element_energies=not args.no_refit_element_energies, ema_decay=args.ema_decay,
                        energy_key=args.energy_key, forces_key=args.forces_key,
                        stress_key=args.stress_key, virial_key=args.virial_key,
                        device=args.device, gpus=args.gpus, seed=args.seed, resume=args.resume)
-    print(json.dumps(dict(best=summary['best'], best_epoch=summary['best_epoch'], final=summary['final'])))
+    out = dict(best=summary['best'], best_epoch=summary['best_epoch'], final=summary['final'])
+    if 'best_merged' in summary:
+        out['best_merged'] = summary['best_merged']
+    print(json.dumps(out))
+    return 0
+
+
+def _merge_lora(args):
+    from hyff.lora import merge_lora, read_adapter_config
+    _, cfg = read_adapter_config(args.adapter)
+    merged = merge_lora(
+        args.adapter,
+        args.output,
+        model=args.model,
+        weights=args.weights,
+        check_base=not args.no_check_base,
+    )
+    print(json.dumps(dict(
+        output=str(merged),
+        weights=str(merged / 'weights.safetensors'),
+        base_model=args.model or cfg['base'].get('model'),
+        adapted_modules=len(cfg['modules']),
+    )))
     return 0
 
 
@@ -302,8 +357,15 @@ def _main(argv=None):
     args = _parser().parse_args(argv)
     logging.basicConfig(format='%(message)s')
     logging.getLogger('hyff').setLevel(logging.INFO)
-    commands = dict(models=lambda a: _models(), download=_download, infer=_infer, md=_md, predict=_predict,
-                    finetune=_finetune)
+    commands = {
+        'models': lambda a: _models(),
+        'download': _download,
+        'infer': _infer,
+        'md': _md,
+        'predict': _predict,
+        'finetune': _finetune,
+        'merge-lora': _merge_lora,
+    }
     try:
         code = commands[args.command](args)
     except KeyboardInterrupt:

@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from hyff._device import is_nvidia_cuda
 from hyff.graph import stress_to_virial
 
 EV_A3_TO_BAR = 1_602_176.634
@@ -102,11 +103,15 @@ class HyFFLAMMPSDriver:
         self.multiplicity = int(multiplicity)
         self.fix_id = str(fix_id)
         self.options = dict(options)
-        cuda = self.device.startswith('cuda')
+        cuda = is_nvidia_cuda(self.device)
         if engine == 'auto':
             engine = 'fast' if cuda else 'eager'
         if engine not in ('fast', 'eager'):
             raise ValueError(f'engine must be auto, fast, or eager, got {engine!r}')
+        if engine == 'fast' and not cuda:
+            raise ValueError(
+                "engine='fast' needs an NVIDIA CUDA device; use engine='eager' on AMD GPUs and the CPU"
+            )
         self.engine_mode = engine
         self._fast = None
         self._fast_cell = None

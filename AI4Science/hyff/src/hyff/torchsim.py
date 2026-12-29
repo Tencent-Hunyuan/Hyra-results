@@ -31,6 +31,7 @@ import numpy as np
 import torch
 from torch import nn
 
+from hyff._device import is_nvidia_cuda
 from hyff.graph import PeriodicEdges, energy_forces, energy_forces_stress, radius_edges, voigt_to_tensor
 from hyff.registry import V15_ENGINES, resolve
 from hyff.weights import add_energy_reference, load_model
@@ -296,7 +297,12 @@ class HyFFTorchSimModel(_TorchSimBase):
         self._memory_scales_with = 'n_atoms_x_density'
         self.default_charge = float(charge)
         self.default_multiplicity = int(multiplicity)
-        self.engine_mode = engine if self._device.type == 'cuda' else 'eager'
+        nvidia_cuda = is_nvidia_cuda(self._device)
+        if engine == 'fast' and not nvidia_cuda:
+            raise ValueError(
+                "engine='fast' needs an NVIDIA CUDA device; use engine='eager' on AMD GPUs and the CPU"
+            )
+        self.engine_mode = engine if nvidia_cuda else 'eager'
         self.precision = precision
         self.selection = resolve(model, weights, precision=precision, long_range=long_range)
         self.model_name = self.selection.name
@@ -323,7 +329,7 @@ class HyFFTorchSimModel(_TorchSimBase):
         # Fused batched Pro evaluator & batched Verlet edge cache
         self._batched_eval = None
         self._edge_cache: _BatchedVerletCache | None = None
-        if self.engine_mode != 'eager' and self._device.type == 'cuda':
+        if self.engine_mode != 'eager' and is_nvidia_cuda(self._device):
             self._edge_cache = _BatchedVerletCache(self.cutoff, skin=0.8)
             from hyff.models.flagship.model import FlagshipPotential
             if isinstance(self.model, FlagshipPotential):
@@ -375,7 +381,7 @@ class HyFFTorchSimModel(_TorchSimBase):
         self._fast_rebinds = 0
 
     def _can_use_fast_single(self, periodic: bool) -> bool:
-        if self.engine_mode == 'eager' or self._device.type != 'cuda':
+        if self.engine_mode == 'eager' or not is_nvidia_cuda(self._device):
             return False
         if self.selection.engine in V15_ENGINES:
             return True
@@ -590,13 +596,13 @@ class HyFFTorchSimModel(_TorchSimBase):
 
         # Single-system fast CUDA-graphed route (avoids system_idx syncs & eager overhead)
         is_single = (raw_idx is None) or (n_systems_attr == 1)
-        if is_single and self.engine_mode != 'eager' and self._device.type == 'cuda':
+        if is_single and self.engine_mode != 'eager' and is_nvidia_cuda(self._device):
             fast_res = self._try_fast_single(state, pos_in, z_in)
             if fast_res is not None:
                 return fast_res
 
         sys_idx, n_systems = _extract_system_idx(state, n_atoms, self._device)
-        if n_systems == 1 and not is_single and self.engine_mode != 'eager' and self._device.type == 'cuda':
+        if n_systems == 1 and not is_single and self.engine_mode != 'eager' and is_nvidia_cuda(self._device):
             fast_res = self._try_fast_single(state, pos_in, z_in)
             if fast_res is not None:
                 return fast_res

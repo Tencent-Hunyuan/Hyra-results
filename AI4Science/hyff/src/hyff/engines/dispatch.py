@@ -15,6 +15,7 @@ import math
 
 import torch
 
+from hyff._device import is_rocm
 from hyff.registry import CAPTURE_ENGINES, NATIVE_ENGINES, REFERENCE_ENGINES, V15_ENGINES
 from hyff.weights import load_model
 
@@ -97,6 +98,11 @@ def create_engine(kind, checkpoint, positions32, numbers, cell=None, total_charg
         raise ValueError('capture_branch_policy must be off, first or every')
     if kind not in NATIVE_ENGINES + CAPTURE_ENGINES + V15_ENGINES + REFERENCE_ENGINES:
         raise ValueError(f'Unknown engine {kind!r}')
+    if kind != 'reference' and is_rocm():
+        raise ValueError(
+            f"Engine {kind!r} requires an NVIDIA CUDA device; on AMD GPUs use engine='reference' "
+            "or hyff.load(..., device='cuda') for eager GPU evaluation"
+        )
     if kind == 'v15_flash':
         precision = precision or 'tf32x3'
         return _v15_flash(checkpoint, positions32, numbers, cell, total_charge, multiplicity, skin, precision)
@@ -297,11 +303,15 @@ class Potential:
     keep the isolated sum (identical in eager evaluation).
     """
 
-    def __init__(self, weights, device='cpu', skin=1.5, long_range='auto'):
+    def __init__(self, weights, device='cpu', skin=1.5, long_range='auto', *, adapter=None, base_sha256=None):
         from hyff.graph import NeighborCache
         if long_range not in (None, 'auto', 'spme', 'native', 'dense', 'tree'):
             raise ValueError('long_range must be auto, spme, native, dense or tree')
         self.model, self.config = load_model(weights, device)
+        if adapter is not None:
+            from hyff.lora import apply_adapter
+            apply_adapter(self.model, adapter, merge=True, base_sha256=base_sha256)
+            self.model.eval().requires_grad_(False)
         self.device = device
         self.skin = skin
         self.long_range = long_range

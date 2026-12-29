@@ -38,6 +38,7 @@ import torch.utils.checkpoint
 from torch import nn
 import torch.nn.functional as F
 
+from hyff._device import is_nvidia_cuda
 from hyff.models.custom import CustomPotential
 from hyff.graph import PeriodicEdges, radius_edges
 from hyff.models.hyff_next import (
@@ -642,7 +643,7 @@ class FlagshipPotential(CustomPotential):
                 env[rc] = env[rc] * active
             degree[rc] = torch.zeros(n_atoms, dtype=r.dtype, device=r.device).index_add_(0, dst, env[rc])
         dense = so3.wigner_dense_from_tables(rot, self.lmax, self.w_pts, self.w_kept, self.w_pfull, self.w_mask)
-        use_fused = dense.is_cuda and dense.dtype == torch.float32 and not self.training
+        use_fused = is_nvidia_cuda(dense.device) and dense.dtype == torch.float32 and not self.training
         return dict(src=src, dst=dst, r=r, u=u, rbf=self.rbf(r), env=env, degree=degree, active=active,
                     wigner_dense=dense,
                     wigner_compact=(edge_kernels.compact(dense, self.lmax, self.layout.mmax, self.w_compact)

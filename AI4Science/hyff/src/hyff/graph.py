@@ -84,11 +84,14 @@ def cell_list_edges(batch: dict, cutoff: float, initial_capacity: int | None = N
     The spatial-bin budget grows with atom count, so a single growing physical
     system cannot run into the library's fixed 8192-bin default.
     Allocation, count synchronization, retries and COO conversion are included
-    in callers' construction time. On the CPU, neighbor_pairs (numpy binning) is used.
+    in callers' construction time. On the CPU and AMD (ROCm) GPUs, neighbor_pairs
+    (numpy binning) is used because nvalchemiops/Warp supports NVIDIA CUDA only.
     """
+    from hyff._device import is_nvidia_cuda
+
     positions = batch["positions"].detach().contiguous()
     periodic = "pbc" in batch and bool(batch["pbc"].any())
-    if positions.device.type != "cuda":
+    if not is_nvidia_cuda(positions.device):
         return _cpu_cell_list_edges(batch, cutoff, periodic)
     from nvalchemiops.torch.neighbors import neighbor_list
     from nvalchemiops.torch.neighbors.cell_list import estimate_cell_list_sizes

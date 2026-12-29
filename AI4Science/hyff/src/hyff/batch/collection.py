@@ -157,8 +157,9 @@ def plan_collection(offsets, *, atom_capacity=8192, graph_capacity=512, bucket_p
 
 def geometry_capacities(values, plan, cutoff, *, edge_capacity=0, neighbor_capacity=0, device='cpu'):
     """Dispatch capacity counting explicitly; CUDA errors propagate unchanged."""
+    from hyff._device import is_nvidia_cuda
     options = dict(edge_capacity=edge_capacity, neighbor_capacity=neighbor_capacity)
-    if str(device).startswith('cuda'):
+    if is_nvidia_cuda(device):
         from hyff.batch.geometry_gpu import geometry_capacities as count
         return count(values, plan, cutoff, device=device, **options)
     from hyff.batch.geometry_axiswise import geometry_capacities as count
@@ -208,10 +209,14 @@ class CollectionPotential:
             raise ValueError('compiled_nodes=True is unsupported for collection inference; use compiled_nodes=False')
         if bucket_policy is None:
             bucket_policy = 'single'
-        if route == 'native' and not str(device).startswith('cuda'):
-            raise ValueError('Native batching requires CUDA')
-        if route == 'reference' and backend == 'cuda_graph' and not str(device).startswith('cuda'):
-            raise ValueError('Reference CUDA graph capture requires CUDA')
+        from hyff._device import is_nvidia_cuda
+        if route == 'native' and not is_nvidia_cuda(device):
+            raise ValueError(
+                'Native batching requires an NVIDIA CUDA device; use route="reference" with '
+                'backend="eager" on AMD GPUs and the CPU'
+            )
+        if route == 'reference' and backend == 'cuda_graph' and not is_nvidia_cuda(device):
+            raise ValueError('Reference CUDA graph capture requires an NVIDIA CUDA device')
         if route == 'reference' and (precision is not None or statistics is not None):
             raise ValueError('Reference uses IEEE FP32 products and model norms; omit overrides')
         if route != 'reference':
@@ -275,8 +280,9 @@ class CollectionPotential:
             raise ValueError('Auto selection changed; use a fresh raw model for the new numerical route')
         if selected[0] == 'reference' and (self.precision is not None or self.statistics is not None):
             raise ValueError('Selected reference route requires omitted precision/statistics overrides')
-        if selected[0] == 'native' and not str(self.device).startswith('cuda'):
-            raise ValueError('Selected native route requires CUDA')
+        from hyff._device import is_nvidia_cuda
+        if selected[0] == 'native' and not is_nvidia_cuda(self.device):
+            raise ValueError('Selected native route requires an NVIDIA CUDA device')
         return plan, selected
 
     def predict(self, positions, atomic_numbers, offsets, total_charge, multiplicity):
@@ -360,10 +366,11 @@ class CollectionPotential:
                     runner.clear()
             load = self._load_seconds if self._load_pending else 0.
             self._load_pending = False
+            from hyff._device import is_nvidia_cuda
             metadata = dict(schema='hyff-collection-prediction', tier=self.tier, requested_route=self.route,
                 route=selected[0], backend=selected[1], mode=self.mode, molecules=len(energies), atoms=len(forces) if forces is not None else len(values['positions']),
                 auto_policy=self.auto_policy, allow_reference_numerics=self.allow_reference_numerics,
-                geometry_capacity_backend='gpu' if str(self.device).startswith('cuda') else 'cpu_axiswise',
+                geometry_capacity_backend='gpu' if is_nvidia_cuda(self.device) else 'cpu_axiswise',
                 bucket_policy=self.bucket_policy, bucket_specs=specs,
                 calls=calls, execution=[runner.metadata for runner in runners],
                 model_load_host_seconds=load, model_load_measured=self._load_seconds is not None,

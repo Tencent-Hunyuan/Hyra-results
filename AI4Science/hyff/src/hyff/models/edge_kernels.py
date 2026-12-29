@@ -20,6 +20,7 @@ from functools import lru_cache
 
 import torch
 
+from hyff._device import is_nvidia_cuda
 from hyff.models import so3
 
 
@@ -360,7 +361,7 @@ def tri_rotation_grad2(y, x, idx, x2, idx2, lmax, mmax, be=None, bc=None, num_wa
 # --------------------------------------------------------------------------------------
 
 def _use_triton(t):
-    return t.is_cuda and t.dtype == torch.float32
+    return is_nvidia_cuda(t.device) and t.dtype == torch.float32
 
 
 def warm(lmax, mmax):

@@ -30,9 +30,9 @@ checkpoints (`HyFFCalculator(weights="ft/best")`).
 
 | `engine` | Device | Use |
 |---|---|---|
-| `fast` | CUDA | repeated fixed-cell and variable-cell (`FrechetCellFilter`, NPT) evaluations of one system (CUDA-graphed engine with in-place cell updates) |
-| `eager` | CPU or CUDA | high-throughput screening across many distinct structures, small-displacement phonon finite differences |
-| `auto` (default) | | `fast` on CUDA, `eager` on CPU |
+| `fast` | NVIDIA CUDA | repeated fixed-cell and variable-cell (`FrechetCellFilter`, NPT) evaluations of one system (CUDA-graphed engine with in-place cell updates) |
+| `eager` | CPU, AMD ROCm, or NVIDIA CUDA | high-throughput screening across many distinct structures, small-displacement phonon finite differences, AMD GPUs |
+| `auto` (default) | | `fast` on NVIDIA CUDA, `eager` on AMD GPUs and CPU |
 
 - For `mat-flash`, `mat-pro`, `mol-flash`, `mol-pro`, `mat-flash-omat` and `mat-pro-omat`, `engine="fast"` captures single-step CUDA
   graphs for both `energy_forces` and `energy_forces_stress` and updates the periodic cell in place

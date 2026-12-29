@@ -45,6 +45,11 @@ DEFAULT_LR = {
     'mat-flash': 3e-5, 'mol-flash': 3e-5, 'mat-pro': 1e-5, 'mol-pro': 1e-5,
     'mat-flash-omat': 3e-5, 'mat-pro-omat': 1e-5,
 }
+DEFAULT_LORA_LR = {
+    'presto': 3e-4, 'vivace': 1e-4, 'moderato': 1e-4, 'andante': 1e-4, 'largo': 3e-5,
+    'mat-flash': 3e-4, 'mol-flash': 3e-4, 'mat-pro': 1e-4, 'mol-pro': 1e-4,
+    'mat-flash-omat': 3e-4, 'mat-pro-omat': 1e-4,
+}
 
 
 # ----------------------------------------------------------------------------- data
@@ -347,6 +352,11 @@ class FineTuneConfig:
     stress_weight: float = 0.0          # weight of the squared Voigt stress error (eV/A^3)^2
     freeze: list = field(default_factory=list)       # parameter name patterns kept fixed
     train_only: list = field(default_factory=list)   # if given, only parameters matching these train
+    lora_rank: int | None = None                     # if set, freeze base weights and train LoRA adapters
+    lora_alpha: float | None = None                  # LoRA scaling alpha (default: float(lora_rank))
+    lora_dropout: float = 0.0                        # dropout on LoRA inputs during training
+    lora_targets: list = field(default_factory=list) # module patterns to adapt (default: all eligible layers)
+    merge_lora: bool = False                         # also export merged standard weights to best_merged/
     refit_element_energies: bool = True
     ema_decay: float | None = None      # exponential moving average of the weights (e.g. 0.999)
     clip_grad_norm: float | None = 10.0
@@ -383,6 +393,22 @@ class FineTuneConfig:
         if self.gpus > 1 and self.device not in (None, 'cuda'):
             raise ValueError(f'gpus={self.gpus} trains on CUDA devices; device must be cuda or None')
         self.freeze, self.train_only = list(self.freeze), list(self.train_only)
+        self.lora_targets = list(self.lora_targets)
+        if self.lora_rank is not None:
+            if isinstance(self.lora_rank, bool) or not isinstance(self.lora_rank, int) or self.lora_rank < 1:
+                raise ValueError(f'lora_rank must be a positive integer or None, got {self.lora_rank!r}')
+            if self.lora_alpha is not None and not (
+                isinstance(self.lora_alpha, (int, float)) and math.isfinite(self.lora_alpha) and self.lora_alpha > 0
+            ):
+                raise ValueError(f'lora_alpha must be a positive number or None, got {self.lora_alpha!r}')
+            if not (isinstance(self.lora_dropout, (int, float)) and math.isfinite(self.lora_dropout)
+                    and 0.0 <= self.lora_dropout < 1.0):
+                raise ValueError(f'lora_dropout must be in [0, 1), got {self.lora_dropout!r}')
+            if self.train_only:
+                raise ValueError('Use lora_targets (--lora-targets) instead of train_only when lora_rank is set')
+        else:
+            if self.lora_alpha is not None or self.lora_dropout != 0.0 or self.lora_targets or self.merge_lora:
+                raise ValueError('lora_alpha, lora_dropout, lora_targets, and merge_lora require lora_rank to be set')
         if self.model is None and self.weights is None:
             self.model = 'presto'
 
@@ -541,7 +567,35 @@ class FineTune:
         torch.set_float32_matmul_precision('highest')
         self.model, _ = load_model(selection.weights, self.device)
         self.max_z = _model_max_z(self.model)
-        self.trainable, self.total = select_trainable(self.model, config.freeze, config.train_only)
+        elem_mod = getattr(self.model, 'element_offset', None)
+        self._base_element_offset = elem_mod.weight.detach().to('cpu').clone() if elem_mod is not None else None
+        self.lora_info = None
+        self.lora_alpha = None
+        self._lora_config = None
+        if config.lora_rank is not None:
+            from hyff.lora import apply_lora
+            self.lora_info = apply_lora(
+                self.model,
+                rank=config.lora_rank,
+                alpha=config.lora_alpha,
+                dropout=config.lora_dropout,
+                targets=config.lora_targets,
+                freeze=config.freeze,
+                excluded=ALWAYS_FROZEN,
+                seed=config.seed,
+            )
+            self.lora_alpha = self.lora_info['alpha']
+            self.trainable = self.lora_info['trainable_parameters']
+            self.total = self.lora_info['base_parameters']
+            self._lora_config = dict(
+                rank=config.lora_rank,
+                alpha=self.lora_alpha,
+                dropout=config.lora_dropout,
+                targets=list(config.lora_targets),
+                modules=dict(self.lora_info['modules']),
+            )
+        else:
+            self.trainable, self.total = select_trainable(self.model, config.freeze, config.train_only)
         read_kw = dict(energy_key=config.energy_key, forces_key=config.forces_key,
                        stress_key=config.stress_key, virial_key=config.virial_key)
         self.data = _check(read_structures(config.train, **read_kw), Path(config.train).name, max_z=self.max_z)
@@ -560,7 +614,12 @@ class FineTune:
         if config.stress_weight > 0 and not bool(self.data.has_stress[self.train_indices].any()):
             raise ValueError('stress_weight > 0 but no training structures carry reference stress or virial')
         self.parameters = [p for p in self.model.parameters() if p.requires_grad]
-        self.lr = config.lr if config.lr is not None else DEFAULT_LR.get(selection.name, 1e-5)
+        if config.lr is not None:
+            self.lr = config.lr
+        elif self.lora_info is not None:
+            self.lr = DEFAULT_LORA_LR.get(selection.name, 1e-4)
+        else:
+            self.lr = DEFAULT_LR.get(selection.name, 1e-5)
         self.optimizer = torch.optim.AdamW(self.parameters, lr=self.lr, weight_decay=0.0)
         self.ema = _EMA(self.parameters, config.ema_decay) if config.ema_decay else None
         self.rng = np.random.default_rng(config.seed + 1)
@@ -677,11 +736,21 @@ class FineTune:
             self.barrier()
             return
         self.out.mkdir(parents=True, exist_ok=True)
-        state = dict(model=self.model.state_dict(), optimizer=self.optimizer.state_dict(),
+        state = dict(optimizer=self.optimizer.state_dict(),
                      ema=None if self.ema is None else self.ema.shadow, epoch=self.epoch, step=self.step,
                      history=self.history, best=self.best, rng=self.rng.bit_generator.state,
                      config=asdict(self.config), source=self.source, data_sha256=self.data_sha256,
                      train_indices=self.train_indices, element_shifts=self.element_shifts, gpus=self.world)
+        if self.lora_info is not None:
+            from hyff.lora import extract_adapter_state
+            adapter_state, _ = extract_adapter_state(self.model, base_element_offset=self._base_element_offset)
+            state['adapter'] = adapter_state
+            state['lora'] = self._lora_config
+            state['torch_rng'] = torch.get_rng_state()
+            if str(self.device).startswith('cuda') and torch.cuda.is_available():
+                state['cuda_rng'] = torch.cuda.get_rng_state(self.device)
+        else:
+            state['model'] = self.model.state_dict()
         temporary = self.out / (CHECKPOINT + '.pending')
         torch.save(state, temporary)
         os.replace(temporary, self.out / CHECKPOINT)
@@ -699,7 +768,20 @@ class FineTune:
         if state.get('gpus', 1) != self.world:
             raise ValueError(f'The checkpoint was written with gpus={state.get("gpus", 1)}; resume with the same '
                              'number of GPUs (the batch order depends on it)')
-        self.model.load_state_dict(state['model'])
+        saved_lora = state.get('lora')
+        if (saved_lora is None) != (self.lora_info is None):
+            raise ValueError('Checkpoint LoRA mode differs from this configuration')
+        if self.lora_info is not None:
+            if saved_lora != self._lora_config:
+                raise ValueError('Checkpoint LoRA settings differ from this configuration')
+            from hyff.lora import load_adapter_state
+            load_adapter_state(self.model, state['adapter'], base_element_offset=self._base_element_offset)
+            if 'torch_rng' in state:
+                torch.set_rng_state(state['torch_rng'].to('cpu', dtype=torch.uint8))
+            if 'cuda_rng' in state and str(self.device).startswith('cuda') and torch.cuda.is_available():
+                torch.cuda.set_rng_state(state['cuda_rng'].to('cpu', dtype=torch.uint8), self.device)
+        else:
+            self.model.load_state_dict(state['model'])
         self.optimizer.load_state_dict(state['optimizer'])
         if self.ema is not None and state['ema'] is not None:
             self.ema.shadow = [t.to(self.device) for t in state['ema']]
@@ -714,7 +796,20 @@ class FineTune:
             if self.ema is not None:
                 self.ema.swap()
             try:
-                export_weights(self.model, self.source['weights'], target)
+                if self.lora_info is not None:
+                    from hyff.lora import save_adapter
+                    save_adapter(
+                        self.model,
+                        target,
+                        source=self.source,
+                        rank=self.config.lora_rank,
+                        alpha=self.lora_alpha,
+                        dropout=self.config.lora_dropout,
+                        targets=self.config.lora_targets,
+                        base_element_offset=self._base_element_offset,
+                    )
+                else:
+                    export_weights(self.model, self.source['weights'], target)
             finally:
                 if self.ema is not None:
                     self.ema.swap()
@@ -767,9 +862,19 @@ class FineTune:
         c = self.config
         self.out.mkdir(parents=True, exist_ok=True)
         stress_note = f', stress_weight {c.stress_weight:g}' if c.stress_weight > 0 else ''
-        self.say(f'fine-tuning {self.source["model"] or self.source["weights"]}: {len(self.train_indices)} training and '
+        if self.lora_info is not None:
+            mode_note = (
+                f' (LoRA rank={c.lora_rank}, alpha={self.lora_alpha:g}, '
+                f'{len(self.lora_info["modules"])} modules)'
+            )
+            param_note = f'{self.trainable:,} LoRA parameters ({100.0 * self.trainable / self.total:.2f}% of {self.total:,} base)'
+        else:
+            mode_note = ''
+            param_note = f'{self.trainable:,} of {self.total:,} parameters trainable'
+        self.say(f'fine-tuning {self.source["model"] or self.source["weights"]}{mode_note}: '
+                 f'{len(self.train_indices)} training and '
                  f'{0 if self.valid is None else len(self.valid)} validation structures, '
-                 f'{self.trainable:,} of {self.total:,} parameters trainable, peak lr {self.lr:g}{stress_note}, '
+                 f'{param_note}, peak lr {self.lr:g}{stress_note}, '
                  + (f'{self.world} GPUs' if self.world > 1 else f'device {self.device}'))
         if c.resume:
             self.load_checkpoint()
@@ -822,11 +927,30 @@ class FineTune:
             self.say(message + f', lr {lr:.2e}, {record["seconds"]:.1f} s' + (' (best)' if improved else ''))
             self.save_checkpoint()
         final = self.export('final')
+        best_merged = None
+        if self.lora_info is not None and c.merge_lora:
+            if self.rank == 0:
+                from hyff.lora import merge_lora as _merge_lora
+                _merge_lora(self.out / 'best', self.out / 'best_merged', weights=self.source['weights'])
+            self.barrier()
+            best_merged = str(self.out / 'best_merged')
         summary = dict(config=asdict(c), source=self.source, device=self.device, gpus=self.world, lr=self.lr,
                        trainable_parameters=self.trainable,
                        total_parameters=self.total, element_shifts_eV=self.element_shifts,
                        best=str(self.out / 'best'), best_epoch=self.best['epoch'], final=final,
                        history=self.history)
+        if self.lora_info is not None:
+            summary['mode'] = 'lora'
+            summary['lora'] = dict(
+                rank=c.lora_rank,
+                alpha=self.lora_alpha,
+                dropout=c.lora_dropout,
+                targets=list(c.lora_targets),
+                adapted_modules=len(self.lora_info['modules']),
+                base_parameters=self.lora_info['base_parameters'],
+            )
+            if best_merged is not None:
+                summary['best_merged'] = best_merged
         if self.rank == 0:
             (self.out / 'finetune.json').write_text(json.dumps(summary, indent=1) + '\n')
         self.barrier()
