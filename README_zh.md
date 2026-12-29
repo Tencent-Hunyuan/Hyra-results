@@ -104,7 +104,7 @@
 
 不参与榜单比较的创意与博弈演示：
 面向 Botzone 的 [AlphaZero 式黑白棋程序](AI4Fun/reversi/)、五声部[《望春風》编曲](AI4Fun/music/)，
-以及用 Blender 程序化生成的 [QQ 企鹅](AI4Fun/3d_penguin/)和[混元 Logo](AI4Fun/3d_hunyuan/)。
+以及用 Blender 程序化生成的 [QQ 企鹅](AI4Fun/3d_penguin/)和[以混元标志为灵感的三维球体](AI4Fun/3d_hunyuan/)。
 
 ## 仓库结构
 

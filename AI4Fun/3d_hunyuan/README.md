@@ -1,7 +1,7 @@
-# Procedural 3D Hunyuan logo orb
+# Hunyuan-inspired 3D orb
 
-The Tencent Hunyuan (混元) logo as a 3D orb, built entirely by a single
-[Blender](https://docs.blender.org/api/current/) `bpy` script.
+This artwork reimagines the swirl of the Tencent Hunyuan symbol on a sphere.
+A single [Blender](https://docs.blender.org/api/current/) `bpy` script generates the sphere and its procedural material.
 
 ## Files
 

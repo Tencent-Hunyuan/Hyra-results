@@ -113,8 +113,8 @@ entries may start from Hyra's published solutions.
 
 Creative and game-playing demos with no leaderboard comparison:
 an [AlphaZero-style Reversi bot](AI4Fun/reversi/) for Botzone,
-a five-part [arrangement of 望春風](AI4Fun/music/), and procedural Blender models of the
-[QQ penguin](AI4Fun/3d_penguin/) and the [Hunyuan logo](AI4Fun/3d_hunyuan/).
+a five-part [arrangement of 望春風](AI4Fun/music/), and two procedural Blender models,
+the [QQ penguin](AI4Fun/3d_penguin/) and a [Hunyuan-inspired orb](AI4Fun/3d_hunyuan/).
 
 ## Repository layout
 
